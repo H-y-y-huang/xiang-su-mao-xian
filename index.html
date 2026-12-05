@@ -1,0 +1,2455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>像素冒险</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js'"></script>
+<style>
+    body { margin: 0; overflow: hidden; background: #111; display: flex; justify-content: center; align-items: center; height: 100vh; height: 100dvh; font-family: 'Courier New', Courier, monospace; color: white; user-select: none; touch-action: none;}
+    #game-container { position: relative; width: 100vw; height: 100vh; width: 100dvw; height: 100dvh; max-width: calc(100vh * 4 / 3); max-height: calc(100vw * 3 / 4); max-width: calc(100dvh * 4 / 3); max-height: calc(100dvw * 3 / 4); box-sizing: border-box; box-shadow: 0 10px 30px rgba(0,0,0,0.8); border-radius: 8px; border: 2px solid #444; overflow: hidden; background: #87CEEB; margin: auto; z-index: 10; }
+    canvas { display: block; width: 100%; height: 100%; image-rendering: -moz-crisp-edges; image-rendering: -webkit-crisp-edges; image-rendering: pixelated; image-rendering: crisp-edges; }
+    .ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; flex-direction: column; align-items: center; background: rgba(0,0,0,0.85); z-index: 15; overflow-y: auto; overflow-x: hidden; padding: 20px 0; box-sizing: border-box; }
+    .ui-layer::before, .ui-layer::after { content: ''; margin: auto; pointer-events: none; }
+    .ui-layer::-webkit-scrollbar { width: 0px; background: transparent; }
+    .ui-layer { -ms-overflow-style: none; scrollbar-width: none; }
+    .ui-layer.active { display: flex; }
+    h1 { color: #FFD700; font-size: 36px; margin-bottom: 10px; text-shadow: 2px 2px 4px #000; flex-shrink: 0; }
+    h2 { color: #fff; font-size: 18px; margin-bottom: 20px; text-align: center; flex-shrink: 0; }
+    button { background: #4CAF50; color: white; border: none; padding: 10px 20px; font-size: 16px; margin: 5px; cursor: pointer; border-radius: 8px; font-family: inherit; transition: 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.3); flex-shrink: 0; }
+    button:hover { background: #45a049; transform: scale(1.05); }
+    .shop-item { display: flex; justify-content: space-between; align-items: center; width: 90%; max-width: 450px; background: #333; padding: 10px; margin: 5px 0; border-radius: 8px; border: 1px solid #555; flex-shrink: 0; }
+    .buy-btn { padding: 5px 15px; font-size: 14px; background: #2196F3; margin: 0; }
+    #hud { position: absolute; top: 10px; left: 10px; color: #fff; font-size: 18px; font-weight: bold; pointer-events: none; text-shadow: 1px 1px 2px #000; z-index: 5; display: none;}
+    #hud div { margin-bottom: 5px; }
+    #btn-back-main { position: absolute; top: 10px; right: 10px; z-index: 20; background: #f44336; font-size: 14px; padding: 10px 15px; display: none; font-weight: bold; border-radius: 8px; cursor: pointer; color: white; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.3);}
+    #game-tools { position: absolute; top: 10px; right: 10px; display: none; flex-direction: column; gap: 8px; z-index: 99; align-items: flex-end;}
+    #game-tools.collapsed .tool-btn { display: none; }
+    .tool-btn { background: #FF9800; font-size: 14px; padding: 8px 12px; margin: 0; opacity: 0.9; width: 140px; text-align: left; box-shadow: 0 4px 6px rgba(0,0,0,0.5);}
+    .dock-toggle { background: #455A64; color: #fff; font-size: 13px; font-weight: bold; padding: 7px 12px; margin: 0; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.45); opacity: 0.94; line-height: 1.1; }
+    .dock-toggle:hover { background: #546E7A; transform: none; }
+    #btn-quit { background: #f44336; }
+    #btn-invincible { background: #9b59b6; }
+    #mobile-controls { position: absolute; bottom: 15px; left: 0; width: 100%; display: none; justify-content: space-between; padding: 0 5%; box-sizing: border-box; pointer-events: none; z-index: 99;}
+    .ctrl-btn { width: 60px; height: 60px; background: rgba(255,255,255,0.3); border: 2px solid rgba(255,255,255,0.6); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 24px; color: white; pointer-events: auto; touch-action: none; box-shadow: 0 4px 6px rgba(0,0,0,0.5); }
+    .ctrl-btn:active { background: rgba(255,255,255,0.6); }
+    #ctrl-left { margin-right: auto; }
+    #ctrl-right { margin-right: 20px; }
+    #ctrl-jump { background: rgba(255, 152, 0, 0.5); border-color: #FF9800; width: 80px; height: 80px; font-size: 18px;}
+    #editor-dock { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 6px; z-index: 6; max-width: 94%; max-height: calc(100% - 60px); }
+    #editor-tools { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; width: auto; max-width: 94vw; max-height: 46vh; min-height: 0; overflow-y: auto; padding: 6px; background: rgba(0,0,0,0.35); border-radius: 10px; box-sizing: border-box; }
+    #editor-dock.collapsed #editor-tools { display: none; }
+    .ed-btn { background: #555; font-size: 14px; padding: 5px 10px; border: 2px solid transparent;}
+    .ed-btn.selected { border-color: #FFD700; background: #333; }
+    .ed-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; width: 100%; padding-bottom: 6px; margin-bottom: 1px; border-bottom: 1px solid rgba(255,255,255,0.18); }
+    #purchase-prompt { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 200; }
+    .prompt-box { background: #333; padding: 20px; border-radius: 12px; border: 2px solid #FFD700; text-align: center; max-width: 80%; }
+    .prompt-box p { font-size: 18px; margin-bottom: 20px; color: #fff; }
+    .prompt-box button { font-size: 16px; padding: 10px 20px; margin: 0 10px; }
+    .online-box { background: #222; padding: 20px; border-radius: 12px; border: 2px solid #16a085; width: 80%; max-width: 400px; text-align: center; }
+    .room-input { font-size: 32px; width: 120px; text-align: center; background: #111; color: #0f0; border: 2px solid #555; border-radius: 8px; font-family: monospace; letter-spacing: 5px; margin: 10px 0; }
+    #lobby-levels { display: flex; flex-wrap: wrap; justify-content: center; max-width: 90%; gap: 8px; margin-bottom: 20px;}
+    #lobby-levels button { font-size: 14px; padding: 8px 16px; }
+    .lobby-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; align-items: center; }
+    @media (max-height: 500px) and (orientation: landscape) {
+        #hud { font-size: 14px; top: 5px; left: 5px; }
+        #hud div { margin-bottom: 2px; }
+        #game-tools { top: 5px; right: 5px; flex-direction: row; gap: 5px; flex-wrap: wrap; max-width: 50vw; }
+        .tool-btn { padding: 4px 8px; font-size: 12px; width: auto; text-align: center; margin: 0; }
+        #editor-dock { top: 35px; max-height: calc(100% - 45px); }
+        #editor-tools { gap: 3px; max-width: 96vw; max-height: 52vh; padding: 4px; }
+        .ed-btn { padding: 4px 8px; font-size: 12px; }
+        #mobile-controls { padding: 0 2%; bottom: calc(10px + env(safe-area-inset-bottom)); }
+        .ctrl-btn { width: 45px; height: 45px; font-size: 18px; }
+        #ctrl-jump { width: 60px; height: 60px; font-size: 16px; }
+        .ui-layer h1 { font-size: 24px; margin-bottom: 5px; }
+        .ui-layer h2 { font-size: 14px; margin-bottom: 10px; }
+        .ui-layer button { padding: 6px 12px; font-size: 14px; margin: 4px; }
+        .shop-item { padding: 5px 10px; max-width: 90%; }
+        #btn-back-main { padding: 6px 10px; font-size: 12px; top: 5px; right: 5px; }
+    }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    
+    <div id="hud">
+        <div><span id="t-gold">💰 金币</span>: <span id="ui-gold">0</span></div>
+        <div><span id="t-gem">💎 宝石</span>: <span id="ui-gem">0</span></div>
+        <div id="hud-level">🏁 关卡: 1</div>
+        <div id="hud-invincible" style="font-size: 14px; color: #FFD700; margin-top: 5px; display: none;"><span id="t-invincible">🛡️ 金身状态</span>: <span id="ui-invincible-time">10</span>s</div>
+    </div>
+
+    <button id="btn-back-main" onclick="backToMenu()">▶ 返回主菜单 (Esc)</button>
+
+    <div id="editor-dock" class="collapsed">
+    <button class="dock-toggle" id="btn-editor-dock-toggle" data-i18n="dock_tools">🧰 工具</button>
+    <div id="editor-tools">
+        <div class="ed-actions">
+            <button class="ed-btn" id="btn-test-level" style="background:#2196F3;" data-i18n="ed_test">试玩</button>
+            <button class="ed-btn" id="btn-save-level" style="background:#4CAF50;" data-i18n="ed_save">💾 下载关卡</button>
+            <button class="ed-btn" id="btn-new-level" style="background:#34495e;" data-i18n="ed_new">🗑️ 新建</button>
+            <button class="ed-btn" id="btn-editor-quit" style="background:#f44336;" data-i18n="ed_quit">✕ 退出</button>
+        </div>
+        <button class="ed-btn selected" data-type="platform" id="t-ed-platform">平台</button>
+        <button class="ed-btn" data-type="spring" id="t-ed-spring">弹跳器</button>
+        <button class="ed-btn" data-type="spike" id="t-ed-spike">地刺</button>
+        <button class="ed-btn" data-type="hidden_spike" id="t-ed-hidden_spike">突刺</button>
+        <button class="ed-btn" data-type="saw" id="t-ed-saw">锯子</button>
+        <button class="ed-btn" data-type="fake_flag" id="t-ed-fake_flag">假终点</button>
+        <button class="ed-btn" data-type="goal" id="t-ed-goal">真终点</button>
+        <button class="ed-btn" data-type="checkpoint" id="t-ed-checkpoint">存档点</button>
+        <button class="ed-btn" data-type="gem" id="t-ed-gem">宝石</button>
+        <button class="ed-btn" data-type="fake_platform" id="t-ed-fake_platform">假地板</button>
+        <button class="ed-btn" data-type="erase" style="background:#c0392b;" id="t-ed-erase">橡皮擦</button>
+    </div>
+    </div>
+
+    <input type="file" id="import-file-input" accept=".json,.txt" style="display:none;">
+
+    <div class="ui-layer active" id="menu-screen">
+        <h1 id="t-title">像素冒险</h1>
+        <h2 id="t-subtitle">8大纯手工创意关卡等你挑战</h2>
+        <button id="t-btn-main" onclick="goToMap()">主线关卡</button>
+        <button id="t-btn-endless" onclick="startEndless()" style="background:#8e44ad;">♾️ 无尽模式</button>
+        <button id="t-btn-shop" onclick="openShop()">进入商城</button>
+        <button id="t-btn-editor" onclick="openEditor()" style="background:#9b59b6;">创造卡 (编辑器)</button>
+        <button id="t-btn-import" onclick="triggerImportFile()" style="background:#e67e22;">🔗 导入神秘关卡文件</button>
+        <button id="t-btn-online" onclick="openOnlineMenu()" style="background:#16a085;">🌐 局域网竞速</button>
+        <button id="t-btn-settings" onclick="openSettings()" style="background:#34495e; margin-top: 15px;">⚙️ 设置</button>
+    </div>
+
+    <div class="ui-layer" id="settings-screen">
+        <h1 id="t-settings-title">设置</h1>
+        <button id="t-btn-export" onclick="exportProgress()" style="background:#2980b9;">📤 导出游戏进度</button>
+        <button id="t-btn-import-progress" onclick="triggerImportProgress()" style="background:#8e44ad;">📥 导入游戏进度</button>
+        <button id="t-btn-fullscreen" onclick="toggleFullscreen()" style="background:#27ae60;">🖥️ 切换全屏</button>
+        <button id="t-btn-lang" onclick="toggleLanguage()" style="background:#d35400;">🌐 语言: 中文</button>
+        <button id="t-btn-clear" onclick="clearSave()" style="background:#e74c3c;">🗑️ 清空存档</button>
+        <button id="t-btn-back-settings" onclick="backToMenu()" style="margin-top: 20px;">返回主菜单 [Esc]</button>
+    </div>
+
+    <input type="file" id="import-progress-input" accept=".json" style="display:none;">
+
+    <div class="ui-layer" id="shop-screen">
+        <h1 id="t-shop-title">商城</h1>
+        <h3 style="color: #FFD700; margin-top: -10px; margin-bottom: 15px; flex-shrink: 0;"><span id="t-shop-gold">💰 当前金币</span>: <span id="ui-shop-gold">0</span></h3>
+        <div class="shop-item">
+            <span id="t-item-jump">⏭️ 跳关卡 (80金币)</span>
+            <button class="buy-btn" onclick="buyItem('jump')" id="t-buy">购买</button>
+        </div>
+        <div class="shop-item">
+            <span id="t-item-rewind">⏪ 回溯卡 (25金币)</span>
+            <button class="buy-btn" onclick="buyItem('rewind')" id="t-buy2">购买</button>
+        </div>
+        <div class="shop-item">
+            <span id="t-item-invincible">🛡️ 金身卡 (50金币)</span>
+            <button class="buy-btn" onclick="buyItem('invincible')" id="t-buy3">购买</button>
+        </div>
+        <button onclick="backToMenu()" style="margin-top: 15px;" id="t-btn-back-shop">返回主菜单 [Esc]</button>
+    </div>
+
+    <div class="ui-layer" id="death-screen" style="background: rgba(0,0,0,0.85);">
+        <h1 style="color: #f44336; font-size: 60px; text-shadow: 0 0 20px red;">GAME OVER</h1>
+        <h2 id="death-msg">你被陷阱击败了！</h2>
+        <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px; flex-shrink: 0;">
+            <button onclick="useRewindInDeath()" id="btn-death-rewind" style="background: #f39c12; font-size: 20px; padding: 15px 40px; font-weight: bold;">⏪ 消耗1张回溯卡复活</button>
+            <button onclick="resetLevel()" style="background: #34495e; font-size: 18px;" id="t-btn-restart">🔄 重新开始本关 (R键)</button>
+            <button onclick="quitLevel()" style="background: #c0392b; font-size: 18px;" id="t-btn-quit-level">🚪 放弃并退出</button>
+        </div>
+    </div>
+
+    <div class="ui-layer" id="level-screen">
+        <h1 id="level-title">通关成功！</h1>
+        <h2 id="level-reward">你收集了 0 个宝石</h2>
+        <button onclick="nextAction()" id="btn-level-next">继续 [E]</button>
+        <button onclick="exitLevelClear()" id="btn-level-back">返回地图 [Esc]</button>
+    </div>
+
+    <div id="purchase-prompt">
+        <div class="prompt-box">
+            <p id="prompt-msg">提示信息</p>
+            <div>
+                <button id="btn-prompt-buy" style="background:#4CAF50;">购买并消耗</button>
+                <button id="btn-prompt-cancel" style="background:#f44336;">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="ui-layer" id="online-screen">
+        <h1 id="t-online-title">🌐 局域网竞速</h1>
+        <h2 id="t-online-subtitle">无需配置，输入同一房间号即可开跑</h2>
+        
+        <div class="online-box">
+            <h3 style="color:#16a085; margin-top:0;" id="t-host-title">创建房间 (房主)</h3>
+            <p style="font-size:14px; color:#aaa;" id="t-host-desc">生成房间号后，发给朋友</p>
+            <h1 id="host-room-code" style="color:#00FF00; font-size:50px; margin:10px 0; letter-spacing:5px;">----</h1>
+            <p id="host-waiting-text" style="color:#FFD700; font-size:14px; margin-bottom:10px;">等待朋友加入中...</p>
+        </div>
+
+        <div style="margin: 20px 0; color: #666; font-weight: bold;" id="t-or">- 或者 -</div>
+
+        <div class="online-box">
+            <h3 style="color:#2196F3; margin-top:0;" id="t-join-title">加入房间 (玩家)</h3>
+            <p style="font-size:14px; color:#aaa;" id="t-join-desc">输入房主发给你的 4 位数</p>
+            <input type="text" id="join-room-input" class="room-input" maxlength="4" placeholder="0000" autocomplete="off">
+            <br>
+            <button onclick="joinGame()" style="background:#2196F3; width: 80%; margin-top:5px;" id="t-btn-join">连接进入</button>
+        </div>
+
+        <button onclick="quitOnline()" style="background:#f44336; margin-top:15px;" id="t-btn-online-back">返回主菜单 [Esc]</button>
+    </div>
+
+    <div class="ui-layer" id="online-lobby-screen">
+        <h1 id="t-lobby-title">🏁 联机大厅</h1>
+        <h2 id="lobby-status">等待中...</h2>
+        <div id="lobby-levels"></div>
+        
+        <div id="lobby-host-tools" style="display:none; margin-bottom: 15px; text-align: center;">
+            <input type="file" id="lobby-import-map" accept=".json,.txt" style="display:none;">
+            <button onclick="document.getElementById('lobby-import-map').click()" style="background:#e67e22; font-size:14px;" id="t-btn-import-map">📂 导入自己画的图</button>
+            <div id="custom-map-info" style="color:#0f0; font-size:12px; margin-top:5px;"></div>
+        </div>
+
+        <div class="lobby-actions">
+            <button onclick="quitOnline()" style="background:#f44336;" id="t-btn-lobby-quit">🚪 退出联机</button>
+        </div>
+    </div>
+
+    <div class="ui-layer" id="versus-result-screen">
+        <h1 id="versus-title" style="font-size:60px;">🏆 你赢了！</h1>
+        <h2 id="versus-detail">你率先到达终点！</h2>
+        <div style="display:flex; flex-direction:column; gap:15px; margin-top:20px; width: 100%; align-items: center;">
+            <button onclick="rematch()" style="background:#4CAF50; font-size:18px; width: 240px;" id="t-btn-rematch">🔄 马上再来一局</button>
+            <button onclick="backToLobby()" style="background:#2980b9; font-size:18px; width: 240px;" id="t-btn-lobby-back">↩️ 返回大厅 (换图)</button>
+            <button onclick="quitOnline()" style="background:#f44336; font-size:18px; width: 240px;" id="t-btn-versus-quit">🚪 退出联机</button>
+        </div>
+    </div>
+<div id="game-tools" class="collapsed">
+        <button class="dock-toggle" id="btn-game-dock-toggle" title="☰" data-i18n="dock_menu">☰</button>
+        <button class="tool-btn" id="btn-quit"><span id="t-tool-quit">◀ 退出本关</span></button>
+        <button class="tool-btn" id="btn-skip"><span id="t-tool-skip">跳关</span> (<span id="ui-skip">0</span>)</button>
+        <button class="tool-btn" id="btn-rewind"><span id="t-tool-rewind">回溯卡</span> (<span id="ui-rewind">0</span>)</button>
+        <button class="tool-btn" id="btn-invincible"><span id="t-tool-invincible">🛡️ 金身卡</span> (<span id="ui-invincible-card">0</span>)</button>
+    </div>
+
+    <div id="mobile-controls">
+        <div style="display: flex;">
+            <div class="ctrl-btn" id="ctrl-left">◀</div>
+            <div class="ctrl-btn" id="ctrl-right">▶</div>
+        </div>
+        <div class="ctrl-btn" id="ctrl-jump"><span id="t-ctrl-jump">跳</span></div>
+    </div>
+</div>
+
+<script>
+function safeStorageGet(key) { try { return localStorage.getItem(key); } catch(e) { return null; } }
+function safeStorageSet(key, value) { try { localStorage.setItem(key, value); return true; } catch(e) { return false; } }
+function safeStorageRemove(key) { try { localStorage.removeItem(key); } catch(e) {} }
+
+const savedLang = safeStorageGet('pixelAdventureLang');
+let currentLang = (savedLang === 'en' || savedLang === 'zh') ? savedLang : 'zh';
+if (savedLang && savedLang !== currentLang) safeStorageSet('pixelAdventureLang', currentLang);
+
+const i18n = {
+    zh: {
+        title: "像素冒险",
+        subtitle: "8大纯手工创意关卡等你挑战",
+        btn_main: "主线关卡",
+        btn_endless: "♾️ 无尽模式",
+        btn_shop: "进入商城",
+        btn_editor: "创造卡 (编辑器)",
+        btn_import: "🔗 导入神秘关卡文件",
+        btn_online: "🌐 局域网竞速",
+        btn_settings: "⚙️ 设置",
+        settings_title: "设置",
+        btn_export: "📤 导出游戏进度",
+        btn_import_progress: "📥 导入游戏进度",
+        btn_fullscreen: "🖥️ 切换全屏",
+        btn_lang: "🌐 语言: 中文",
+        btn_clear: "🗑️ 清空存档",
+        btn_back_settings: "返回主菜单 [Esc]",
+        shop_title: "商城",
+        shop_gold: "💰 当前金币",
+        item_jump: "⏭️ 跳关卡 (80金币)",
+        item_rewind: "⏪ 回溯卡 (25金币)",
+        item_invincible: "🛡️ 金身卡 (50金币)",
+        btn_buy: "购买",
+        btn_back_shop: "返回主菜单 [Esc]",
+        btn_restart: "🔄 重新开始本关 (R键)",
+        btn_quit_level: "🚪 放弃并退出",
+        online_title: "🌐 局域网竞速",
+        online_subtitle: "无需配置，输入同一房间号即可开跑",
+        host_title: "创建房间 (房主)",
+        host_desc: "生成房间号后，发给朋友",
+        host_wait: "等待朋友加入中...",
+        or: "- 或者 -",
+        join_title: "加入房间 (玩家)",
+        join_desc: "输入房主发给你的 4 位数",
+        btn_join: "连接进入",
+        btn_online_back: "返回主菜单 [Esc]",
+        lobby_title: "🏁 联机大厅",
+        lobby_wait: "等待中...",
+        lobby_host_ready: "已连接！请选择关卡开始竞速：",
+        lobby_guest_ready: "已连接！等待房主选择关卡...",
+        btn_import_map: "📂 导入自己画的图",
+        btn_lobby_quit: "🚪 退出联机",
+        btn_rematch: "🔄 马上再来一局",
+        btn_lobby_back: "↩️ 返回大厅 (换图)",
+        btn_versus_quit: "🚪 退出联机",
+        tool_quit: "◀ 退出本关",
+        tool_skip: "跳关",
+        tool_rewind: "回溯卡",
+        tool_invincible: "🛡️ 金身卡",
+        hud_gold: "💰 金币",
+        hud_gem: "💎 宝石",
+        hud_invincible: "🛡️ 金身状态",
+        hud_level: "🏁 关卡",
+        hud_world_map: "📜 主线关卡选择",
+        hud_endless: "♾️ 无尽: 第 {wave} 波",
+        hud_custom: "自定义关卡",
+        hud_versus: "🏁 竞速: {name}",
+        hud_versus_endless: "🏁 竞速: 无尽第 {wave} 波",
+        hud_custom_map: "自定义地图",
+        death_default: "你被陷阱击败了！",
+        death_spike: "被地刺扎穿了！",
+        death_saw: "被旋转锯片切碎了！",
+        death_fake_goal: "哈哈，这是假终点！",
+        death_fall: "掉进了无尽的深渊！",
+        level_clear: "通关成功！",
+        level_skip: "已跳过本关",
+        level_reward: "你收集了 {gems} 个宝石，获得 {gold} 金币。",
+        level_reward_skip: "你跳过了关卡，未能结算宝石奖励。",
+        btn_continue: "继续 [E]",
+        btn_continue_endless: "继续下一波 [E]",
+        btn_level_back_map: "返回地图 [Esc]",
+        btn_level_back_main: "返回主菜单 [Esc]",
+        btn_level_back_editor: "返回编辑器 [Esc]",
+        versus_win: "🏆 你赢了！",
+        versus_lose: "💀 你输了...",
+        versus_win_detail: "你率先到达终点！",
+        versus_lose_detail: "对方先到达了终点。",
+        prompt_buy: "购买并消耗",
+        prompt_cancel: "取消",
+        prompt_buy_msg: "你的【{name}】不足！<br>是否花费 <span style=\"color:#FFD700\">{price}金币</span> 购买一张并立即使用？",
+        prompt_rewind_death: "⏪ 消耗1张回溯卡复活 (剩{count}张)",
+        alert_no_gold: "金币不足！",
+        alert_got_item: "恭喜获得 1 张{item}！",
+        alert_buy_success: "购买并消耗成功！",
+        alert_rewind_only_death: "回溯卡只能在死亡结算时使用！",
+        alert_rewind_no_history: "没有历史记录可以回溯！",
+        alert_rewind_not_enough: "回溯卡不足！",
+        alert_invincible_active: "金身状态还在持续中，请稍后再用！",
+        alert_quit_confirm: "确定退出吗？本关收集的宝石将丢失！",
+        alert_clear_save: "确定要清空所有进度和金币吗？",
+        alert_save_cleared: "存档已重置！",
+        alert_no_save: "还没有存档，先去玩玩吧！",
+        alert_import_success: "进度导入成功！",
+        alert_import_fail: "导入失败，文件格式不正确。\n",
+        alert_offline: "连接已断开",
+        alert_enemy_disconnect: "对方已断开连接！",
+        alert_join_room_err: "请输入 4 位数字房间号",
+        alert_conn_fail: "连接失败，请检查房间号是否正确！",
+        alert_network_err: "无法连接到服务器，请检查网络！",
+        alert_peer_unavailable: "联机组件加载失败，请检查网络后刷新页面重试。",
+        alert_quit_race: "退出竞速？",
+        alert_import_map_success: "自定义地图导入成功！",
+        alert_import_level_fail: "导入失败！文件可能已损坏或格式不合法。\n错误详情: ",
+        alert_read_fail: "文件读取失败，请重试。",
+        alert_exit_editor: "退出编辑器？（地图会自动保存）",
+        alert_level_downloaded: "关卡文件已下载：{filename}\n把它发给朋友，他们在主菜单「导入神秘关卡文件」中选择它即可游玩。",
+        alert_wait_host: "已发送重赛请求，等待房主同意...",
+        alert_wait_host_lobby: "已请求返回大厅，等待房主同步...",
+        alert_need_unlock: "请先通关前置关卡！",
+        wait_room_conflict: "房间号冲突，请刷新重试",
+        wait_network_err: "网络异常，请检查网络后重试",
+        level_names: ["1. 新手平原", "2. 深渊裂谷", "3. 双弹跳高塔", "4. 真假迷阵", "5. 暗器森林", "6. 死亡刀阵", "7. 天空群岛", "8. 终极试炼"],
+        item_jump_name: "跳关卡",
+        item_rewind_name: "回溯卡",
+        item_invincible_name: "金身卡",
+        ed_platform: "平台",
+        ed_spring: "弹跳器",
+        ed_spike: "地刺",
+        ed_hidden_spike: "突刺",
+        ed_saw: "锯子",
+        ed_fake_flag: "假终点",
+        ed_goal: "真终点",
+        ed_checkpoint: "存档点",
+        ed_gem: "宝石",
+        ed_fake_platform: "假地板",
+        ed_erase: "橡皮擦",
+        ed_new: "🗑️ 新建",
+        alert_new_level: "确定清空当前地图并重新开始吗？",
+        ed_test: "试玩",
+        ed_save: "💾 下载关卡",
+        ed_quit: "✕ 退出",
+        dock_tools: "🧰 工具",
+        dock_menu: "☰",
+        ctrl_jump: "跳"
+    },
+    en: {
+        title: "Pixel Adventure",
+        subtitle: "8 hand-crafted creative levels await you",
+        btn_main: "Main Levels",
+        btn_endless: "♾️ Endless Mode",
+        btn_shop: "Enter Shop",
+        btn_editor: "Create Card (Editor)",
+        btn_import: "🔗 Import Mystery Level",
+        btn_online: "🌐 LAN Race",
+        btn_settings: "⚙️ Settings",
+        settings_title: "Settings",
+        btn_export: "📤 Export Progress",
+        btn_import_progress: "📥 Import Progress",
+        btn_fullscreen: "🖥️ Toggle Fullscreen",
+        btn_lang: "🌐 Language: English",
+        btn_clear: "🗑️ Clear Save",
+        btn_back_settings: "Back to Menu [Esc]",
+        shop_title: "Shop",
+        shop_gold: "💰 Current Gold",
+        item_jump: "⏭️ Skip Level (80G)",
+        item_rewind: "⏪ Rewind Card (25G)",
+        item_invincible: "🛡️ Invincible Card (50G)",
+        btn_buy: "Buy",
+        btn_back_shop: "Back to Menu [Esc]",
+        btn_restart: "🔄 Restart Level (R)",
+        btn_quit_level: "🚪 Give Up & Quit",
+        online_title: "🌐 LAN Race",
+        online_subtitle: "No config needed, enter the same room code to start",
+        host_title: "Create Room (Host)",
+        host_desc: "Generate a code and send it to your friend",
+        host_wait: "Waiting for friend to join...",
+        or: "- OR -",
+        join_title: "Join Room (Player)",
+        join_desc: "Enter the 4-digit code from the host",
+        btn_join: "Connect",
+        btn_online_back: "Back to Menu [Esc]",
+        lobby_title: "🏁 Multiplayer Lobby",
+        lobby_wait: "Waiting...",
+        lobby_host_ready: "Connected! Choose a level to start racing:",
+        lobby_guest_ready: "Connected! Waiting for host to choose a level...",
+        btn_import_map: "📂 Import Custom Map",
+        btn_lobby_quit: "🚪 Quit Multiplayer",
+        btn_rematch: "🔄 Rematch (Same Map)",
+        btn_lobby_back: "↩️ Back to Lobby (Change Map)",
+        btn_versus_quit: "🚪 Quit Multiplayer",
+        tool_quit: "◀ Quit Level",
+        tool_skip: "Skip Level",
+        tool_rewind: "Rewind Card",
+        tool_invincible: "🛡️ Invincible Card",
+        hud_gold: "💰 Gold",
+        hud_gem: "💎 Gems",
+        hud_invincible: "🛡️ Invincible",
+        hud_level: "🏁 Level",
+        hud_world_map: "📜 Select Main Level",
+        hud_endless: "♾️ Endless: Wave {wave}",
+        hud_custom: "Custom Level",
+        hud_versus: "🏁 Race: {name}",
+        hud_versus_endless: "🏁 Race: Endless Wave {wave}",
+        hud_custom_map: "Custom Map",
+        death_default: "You were defeated by a trap!",
+        death_spike: "Impaled by spikes!",
+        death_saw: "Cut to pieces by a saw!",
+        death_fake_goal: "Haha, this is a fake goal!",
+        death_fall: "Fell into the endless abyss!",
+        level_clear: "Level Clear!",
+        level_skip: "Level Skipped",
+        level_reward: "You collected {gems} gems and earned {gold} gold.",
+        level_reward_skip: "You skipped the level, no gem rewards.",
+        btn_continue: "Continue [E]",
+        btn_continue_endless: "Next Wave [E]",
+        btn_level_back_map: "Back to Map [Esc]",
+        btn_level_back_main: "Back to Menu [Esc]",
+        btn_level_back_editor: "Back to Editor [Esc]",
+        versus_win: "🏆 You Win!",
+        versus_lose: "💀 You Lose...",
+        versus_win_detail: "You reached the goal first!",
+        versus_lose_detail: "Your opponent reached the goal first.",
+        prompt_buy: "Buy & Use",
+        prompt_cancel: "Cancel",
+        prompt_buy_msg: "You don't have enough {name}!<br>Spend <span style=\"color:#FFD700\">{price} Gold</span> to buy one and use it now?",
+        prompt_rewind_death: "⏪ Use 1 Rewind Card to revive ({count} left)",
+        alert_no_gold: "Not enough gold!",
+        alert_got_item: "Congrats! Got 1 {item}!",
+        alert_buy_success: "Purchased and used successfully!",
+        alert_rewind_only_death: "Rewind cards can only be used on the death screen!",
+        alert_rewind_no_history: "No history to rewind!",
+        alert_rewind_not_enough: "Not enough Rewind Cards!",
+        alert_invincible_active: "Invincibility is still active, please wait!",
+        alert_quit_confirm: "Are you sure you want to quit? Gems collected in this level will be lost!",
+        alert_clear_save: "Are you sure you want to clear all progress and gold?",
+        alert_save_cleared: "Save data reset!",
+        alert_no_save: "No save data found, go play first!",
+        alert_import_success: "Progress imported successfully!",
+        alert_import_fail: "Import failed, invalid file format.\n",
+        alert_offline: "Connection lost",
+        alert_enemy_disconnect: "Opponent disconnected!",
+        alert_join_room_err: "Please enter a 4-digit room code",
+        alert_conn_fail: "Connection failed, check the room code!",
+        alert_network_err: "Cannot connect to server, check your network!",
+        alert_peer_unavailable: "Failed to load the online module. Check your network and refresh the page.",
+        alert_quit_race: "Quit the race?",
+        alert_import_map_success: "Custom map imported successfully!",
+        alert_import_level_fail: "Import failed! File may be corrupted or invalid.\nError: ",
+        alert_read_fail: "File read failed, please try again.",
+        alert_exit_editor: "Exit editor? Your map is auto-saved.",
+        alert_level_downloaded: "Level file downloaded: {filename}\nSend it to friends, they can play it via 'Import Mystery Level'.",
+        alert_wait_host: "Rematch request sent, waiting for host...",
+        alert_wait_host_lobby: "Lobby request sent, waiting for host...",
+        alert_need_unlock: "Please clear previous levels first!",
+        wait_room_conflict: "Room code conflict, please refresh",
+        wait_network_err: "Network error, please check connection",
+        level_names: ["1. Novice Plains", "2. Abyss Rift", "3. Double Bounce Tower", "4. Illusion Maze", "5. Hidden Weapon Forest", "6. Death Saw Array", "7. Sky Islands", "8. Ultimate Trial"],
+        item_jump_name: "Skip Level",
+        item_rewind_name: "Rewind Card",
+        item_invincible_name: "Invincible Card",
+        ed_platform: "Platform",
+        ed_spring: "Spring",
+        ed_spike: "Spike",
+        ed_hidden_spike: "Hidden Spike",
+        ed_saw: "Saw",
+        ed_fake_flag: "Fake Goal",
+        ed_goal: "Real Goal",
+        ed_checkpoint: "Checkpoint",
+        ed_gem: "Gem",
+        ed_fake_platform: "Fake Floor",
+        ed_erase: "Eraser",
+        ed_new: "🗑️ New",
+        alert_new_level: "Clear the current map and start over?",
+        ed_test: "Test",
+        ed_save: "💾 Save Level",
+        ed_quit: "✕ Exit",
+        dock_tools: "🧰 Tools",
+        dock_menu: "☰",
+        ctrl_jump: "Jump"
+    }
+};
+
+function t(key, params = {}) {
+    const pack = i18n[currentLang] || i18n.zh;
+    let str = (pack && pack[key] !== undefined) ? pack[key] : ((i18n.zh && i18n.zh[key] !== undefined) ? i18n.zh[key] : key);
+    for (let k in params) {
+        str = str.replace(`{${k}}`, params[k]);
+    }
+    return str;
+}
+
+function updateUIText() {
+    document.getElementById('t-title').innerText = t('title');
+    document.getElementById('t-subtitle').innerText = t('subtitle');
+    document.getElementById('t-btn-main').innerText = t('btn_main');
+    document.getElementById('t-btn-endless').innerText = t('btn_endless');
+    document.getElementById('t-btn-shop').innerText = t('btn_shop');
+    document.getElementById('t-btn-editor').innerText = t('btn_editor');
+    document.getElementById('t-btn-import').innerText = t('btn_import');
+    document.getElementById('t-btn-online').innerText = t('btn_online');
+    document.getElementById('t-btn-settings').innerText = t('btn_settings');
+    document.getElementById('t-settings-title').innerText = t('settings_title');
+    document.getElementById('t-btn-export').innerText = t('btn_export');
+    document.getElementById('t-btn-import-progress').innerText = t('btn_import_progress');
+    document.getElementById('t-btn-fullscreen').innerText = t('btn_fullscreen');
+    document.getElementById('t-btn-lang').innerText = t('btn_lang');
+    document.getElementById('t-btn-clear').innerText = t('btn_clear');
+    document.getElementById('t-btn-back-settings').innerText = t('btn_back_settings');
+    document.getElementById('t-shop-title').innerText = t('shop_title');
+    document.getElementById('t-shop-gold').innerText = t('shop_gold');
+    document.getElementById('t-item-jump').innerText = t('item_jump');
+    document.getElementById('t-item-rewind').innerText = t('item_rewind');
+    document.getElementById('t-item-invincible').innerText = t('item_invincible');
+    document.getElementById('t-buy').innerText = t('btn_buy');
+    document.getElementById('t-buy2').innerText = t('btn_buy');
+    document.getElementById('t-buy3').innerText = t('btn_buy');
+    document.getElementById('t-btn-back-shop').innerText = t('btn_back_shop');
+    document.getElementById('t-btn-restart').innerText = t('btn_restart');
+    document.getElementById('t-btn-quit-level').innerText = t('btn_quit_level');
+    document.getElementById('t-online-title').innerText = t('online_title');
+    document.getElementById('t-online-subtitle').innerText = t('online_subtitle');
+    document.getElementById('t-host-title').innerText = t('host_title');
+    document.getElementById('t-host-desc').innerText = t('host_desc');
+    document.getElementById('t-or').innerText = t('or');
+    document.getElementById('t-join-title').innerText = t('join_title');
+    document.getElementById('t-join-desc').innerText = t('join_desc');
+    document.getElementById('t-btn-join').innerText = t('btn_join');
+    document.getElementById('t-btn-online-back').innerText = t('btn_online_back');
+    document.getElementById('t-lobby-title').innerText = t('lobby_title');
+    document.getElementById('t-btn-import-map').innerText = t('btn_import_map');
+    document.getElementById('t-btn-lobby-quit').innerText = t('btn_lobby_quit');
+    document.getElementById('t-btn-rematch').innerText = t('btn_rematch');
+    document.getElementById('t-btn-lobby-back').innerText = t('btn_lobby_back');
+    document.getElementById('t-btn-versus-quit').innerText = t('btn_versus_quit');
+    
+    document.getElementById('t-tool-quit').innerText = t('tool_quit');
+    document.getElementById('t-tool-skip').innerText = t('tool_skip');
+    document.getElementById('t-tool-rewind').innerText = t('tool_rewind');
+    document.getElementById('t-tool-invincible').innerText = t('tool_invincible');
+
+    document.getElementById('t-gold').innerText = t('hud_gold');
+    document.getElementById('t-gem').innerText = t('hud_gem');
+    document.getElementById('t-invincible').innerText = t('hud_invincible');
+
+    document.getElementById('t-ed-platform').innerText = t('ed_platform');
+    document.getElementById('t-ed-spring').innerText = t('ed_spring');
+    document.getElementById('t-ed-spike').innerText = t('ed_spike');
+    document.getElementById('t-ed-hidden_spike').innerText = t('ed_hidden_spike');
+    document.getElementById('t-ed-saw').innerText = t('ed_saw');
+    document.getElementById('t-ed-fake_flag').innerText = t('ed_fake_flag');
+    document.getElementById('t-ed-goal').innerText = t('ed_goal');
+    document.getElementById('t-ed-checkpoint').innerText = t('ed_checkpoint');
+    document.getElementById('t-ed-gem').innerText = t('ed_gem');
+    document.getElementById('t-ed-fake_platform').innerText = t('ed_fake_platform');
+    document.getElementById('t-ed-erase').innerText = t('ed_erase');
+    document.getElementById('btn-new-level').innerText = t('ed_new');
+    document.getElementById('btn-test-level').innerText = t('ed_test');
+    document.getElementById('btn-save-level').innerText = t('ed_save');
+    document.getElementById('btn-editor-quit').innerText = t('ed_quit');
+    document.getElementById('btn-editor-dock-toggle').innerText = t('dock_tools');
+    document.getElementById('btn-game-dock-toggle').innerText = t('dock_menu');
+
+    document.getElementById('t-ctrl-jump').innerText = t('ctrl_jump');
+
+    if (gameState === 'PLAYING' || gameState === 'GAME_OVER' || gameState === 'WORLD_MAP') updateHUD();
+    if (gameState === 'ONLINE_LOBBY') goToLobby();
+}
+
+function toggleLanguage() {
+    currentLang = currentLang === 'zh' ? 'en' : 'zh';
+    safeStorageSet('pixelAdventureLang', currentLang);
+    updateUIText();
+    if (gameState === 'LEVEL_CLEAR') switchUI();
+    if (gameState === 'GAME_OVER') {
+        document.getElementById('btn-death-rewind').innerText = t('prompt_rewind_death', {count: rewindCards});
+    }
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let gameState = 'MENU'; 
+let gameMode = 'MAIN'; 
+let customSource = 'MENU';
+
+let gold = 50; 
+let gems = 0; 
+let unlockedLevel = 1;
+let currentLevel = 1;
+let skipCards = 0, rewindCards = 0, invincibleCards = 0; 
+let invincibleTimer = 0;
+
+let pendingPurchase = null;
+let gamePaused = false;
+const isTouchDevice = (navigator.maxTouchPoints || 0) > 0 && window.matchMedia('(pointer: coarse)').matches;
+
+function getTodayString() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}${m}${d}`;
+}
+
+function loadGame() {
+    let saveData = safeStorageGet('pixelAdventureSave');
+    if (saveData) {
+        try {
+            let data = JSON.parse(saveData);
+            gold = Number.isFinite(Number(data.gold)) ? Math.max(0, Math.floor(Number(data.gold))) : 50;
+            unlockedLevel = Math.min(8, Math.max(1, Math.floor(Number(data.unlockedLevel)) || 1));
+            skipCards = Math.max(0, Math.floor(Number(data.skipCards)) || 0);
+            rewindCards = Math.max(0, Math.floor(Number(data.rewindCards)) || 0);
+            invincibleCards = Math.max(0, Math.floor(Number(data.invincibleCards)) || 0);
+        } catch(e) { console.error("Save read failed"); }
+    }
+    updateHUD();
+}
+
+function saveGame() {
+    let data = { gold, unlockedLevel, skipCards, rewindCards, invincibleCards };
+    safeStorageSet('pixelAdventureSave', JSON.stringify(data));
+}
+
+function clearSave() {
+    if (confirm(t('alert_clear_save'))) {
+        safeStorageRemove('pixelAdventureSave');
+        gold = 50; unlockedLevel = 1; skipCards = 0; rewindCards = 0; invincibleCards = 0;
+        gems = 0; currentLevel = 1; invincibleTimer = 0;
+        gamePaused = false; closePurchasePrompt();
+        updateHUD(); alert(t('alert_save_cleared'));
+    }
+}
+
+function openSettings() { gameState = 'SETTINGS'; switchUI(); }
+
+function exportProgress() {
+    const data = safeStorageGet('pixelAdventureSave')
+        || JSON.stringify({ gold, unlockedLevel, skipCards, rewindCards, invincibleCards });
+    const blob = new Blob([data], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${getTodayString()}-save.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function triggerImportProgress() {
+    const input = document.getElementById('import-progress-input');
+    input.value = '';
+    input.click();
+}
+
+document.getElementById('import-progress-input').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+        try {
+            const data = JSON.parse(reader.result);
+            if (typeof data.gold !== 'number') throw new Error("Invalid file");
+            if (!safeStorageSet('pixelAdventureSave', JSON.stringify(data))) throw new Error("Storage unavailable");
+            loadGame();
+            alert(t('alert_import_success'));
+            backToMenu();
+        } catch (err) {
+            alert(t('alert_import_fail') + err.message);
+        }
+    };
+    reader.readAsText(file);
+});
+
+function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+        if (!document.documentElement.requestFullscreen) { alert('Fullscreen is not supported in this browser'); return; }
+        document.documentElement.requestFullscreen().catch(err => {
+            alert(`Cannot enable fullscreen: ${err.message}`);
+        });
+    } else {
+        if (document.exitFullscreen) {
+            const p = document.exitFullscreen();
+            if (p && p.catch) p.catch(() => {});
+        }
+    }
+}
+
+const keys = { a: false, d: false, w: false, space: false, e: false, r: false };
+window.addEventListener('keydown', (e) => {
+    if (gamePaused && e.key !== 'Escape') return;
+    if (e.key === 'a' || e.key === 'A') keys.a = true;
+    if (e.key === 'd' || e.key === 'D') keys.d = true;
+    if (e.key === 'w' || e.key === 'W') keys.w = true;
+    if (e.key === ' ') { e.preventDefault(); keys.space = true; }
+    if (e.key === 'e' || e.key === 'E') { e.preventDefault(); handleEKey(); }
+    if (e.key === 'r' || e.key === 'R') { if(gameState === 'GAME_OVER') resetLevel(); }
+    if (e.key === 'Escape') { handleEscKey(); }
+});
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'a' || e.key === 'A') keys.a = false;
+    if (e.key === 'd' || e.key === 'D') keys.d = false;
+    if (e.key === 'w' || e.key === 'W') keys.w = false;
+    if (e.key === ' ') { e.preventDefault(); keys.space = false; }
+    if (e.key === 'e' || e.key === 'E') keys.e = false;
+    if (e.key === 'r' || e.key === 'R') keys.r = false;
+});
+window.addEventListener('blur', () => { for(let k in keys) keys[k] = false; });
+
+function bindMobileBtn(id, keyName) {
+    let btn = document.getElementById(id);
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyName] = true; });
+    btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyName] = false; });
+    btn.addEventListener('mousedown', () => { keys[keyName] = true; });
+    btn.addEventListener('mouseup', () => { keys[keyName] = false; });
+    btn.addEventListener('mouseleave', () => { keys[keyName] = false; });
+}
+bindMobileBtn('ctrl-left', 'a');
+bindMobileBtn('ctrl-right', 'd');
+bindMobileBtn('ctrl-jump', 'space');
+
+function handleEKey() {
+    if (gameState === 'MENU') goToMap();
+    else if (gameState === 'LEVEL_CLEAR') nextAction();
+}
+
+function handleEscKey() {
+    if (document.getElementById('purchase-prompt').style.display === 'flex') { closePurchasePrompt(); return; }
+    if (gameMode === 'VERSUS' && (gameState === 'PLAYING' || gameState === 'VERSUS_RESULT' || gameState === 'ONLINE_LOBBY')) {
+        if (confirm(t('alert_quit_race'))) quitOnline();
+        return;
+    }
+    if (gameState === 'ONLINE_SETUP') { quitOnline(); return; }
+    if (gameState === 'PLAYING' || gameState === 'GAME_OVER') quitLevel(); 
+    else if (gameState === 'SHOP') backToMenu(); 
+    else if (gameState === 'SETTINGS') backToMenu();
+    else if (gameState === 'WORLD_MAP') backToMenu(); 
+    else if (gameState === 'EDITOR') {
+        if (confirm(t('alert_exit_editor'))) backToMenu();
+    } 
+    else if (gameState === 'LEVEL_CLEAR') exitLevelClear(); 
+}
+
+function switchUI() {
+    if (gameState !== 'PLAYING') closePurchasePrompt();
+    document.querySelectorAll('.ui-layer').forEach(el => el.classList.remove('active'));
+
+    if (gameState === 'MENU') document.getElementById('menu-screen').classList.add('active');
+    if (gameState === 'SHOP') document.getElementById('shop-screen').classList.add('active');
+    if (gameState === 'SETTINGS') document.getElementById('settings-screen').classList.add('active');
+    if (gameState === 'ONLINE_SETUP') document.getElementById('online-screen').classList.add('active');
+    if (gameState === 'ONLINE_LOBBY') document.getElementById('online-lobby-screen').classList.add('active');
+    if (gameState === 'VERSUS_RESULT') document.getElementById('versus-result-screen').classList.add('active');
+    
+    if (gameState === 'LEVEL_CLEAR') {
+        document.getElementById('level-screen').classList.add('active');
+        let btnNext = document.getElementById('btn-level-next');
+        let btnBack = document.getElementById('btn-level-back');
+        
+        if (gameMode === 'ENDLESS') {
+            btnNext.style.display = 'inline-block';
+            btnNext.innerText = t('btn_continue_endless');
+            btnBack.innerText = t('btn_level_back_main');
+        } else if (gameMode === 'CUSTOM') {
+            btnNext.style.display = 'none';
+            btnBack.innerText = (customSource === 'EDITOR') ? t('btn_level_back_editor') : t('btn_level_back_main');
+        } else {
+            btnNext.style.display = 'inline-block';
+            btnNext.innerText = t('btn_continue');
+            btnBack.innerText = t('btn_level_back_map');
+        }
+    }
+    if (gameState === 'GAME_OVER') {
+        document.getElementById('death-screen').classList.add('active');
+        document.getElementById('btn-death-rewind').innerText = t('prompt_rewind_death', {count: rewindCards});
+        document.getElementById('btn-death-rewind').style.opacity = rewindCards > 0 ? '1' : '0.5';
+    }
+
+    let inGame = (gameState === 'PLAYING' || gameState === 'GAME_OVER');
+    document.getElementById('hud').style.display = inGame ? 'block' : 'none';
+    refreshToolVisibility();
+    document.getElementById('editor-dock').style.display = (gameState === 'EDITOR') ? 'flex' : 'none';
+    
+    if (gameState === 'WORLD_MAP') {
+        document.getElementById('btn-back-main').style.display = 'block';
+        document.getElementById('btn-back-main').innerText = '▶ ' + t('btn_level_back_main').replace(' [Esc]', '');
+    } else {
+        document.getElementById('btn-back-main').style.display = 'none';
+    }
+}
+
+document.getElementById('btn-quit').onclick = quitLevel;
+
+function collapseGameDock() {
+    const dock = document.getElementById('game-tools');
+    if (dock) dock.classList.add('collapsed');
+}
+document.getElementById('btn-game-dock-toggle').onclick = (e) => {
+    e.stopPropagation();
+    document.getElementById('game-tools').classList.toggle('collapsed');
+};
+document.getElementById('btn-editor-dock-toggle').onclick = (e) => {
+    e.stopPropagation();
+    document.getElementById('editor-dock').classList.toggle('collapsed');
+};
+document.getElementById('game-tools').addEventListener('click', (e) => {
+    if (e.target.closest('.tool-btn')) collapseGameDock();
+});
+
+function updateHUD() {
+    document.getElementById('ui-gold').innerText = gold;
+    document.getElementById('ui-gem').innerText = gems;
+    document.getElementById('ui-skip').innerText = skipCards;
+    document.getElementById('ui-rewind').innerText = rewindCards;
+    document.getElementById('ui-invincible-card').innerText = invincibleCards;
+    
+    let shopGoldEl = document.getElementById('ui-shop-gold');
+    if (shopGoldEl) shopGoldEl.innerText = gold;
+
+    if (gameState === 'WORLD_MAP') {
+        document.getElementById('hud-level').innerText = t('hud_world_map');
+    } else if (gameState === 'PLAYING' || gameState === 'GAME_OVER') {
+        let title = t('hud_level') + ": " + currentLevel;
+        if (gameMode === 'ENDLESS') title = t('hud_endless', {wave: currentLevel});
+        else if (gameMode === 'CUSTOM') title = t('hud_custom');
+        else if (gameMode === 'VERSUS') {
+            if (isEndlessVersus) title = t('hud_versus_endless', {wave: currentLevel});
+            else title = t('hud_versus', {name: i18n[currentLang].level_names[currentLevel - 1] || t('hud_custom_map')});
+        }
+        else if (i18n[currentLang].level_names[currentLevel - 1]) title = i18n[currentLang].level_names[currentLevel - 1];
+        document.getElementById('hud-level').innerText = title;
+    }
+}
+
+function goToMap() { gameState = 'WORLD_MAP'; switchUI(); updateHUD(); }
+function backToMenu() { gameState = 'MENU'; switchUI(); }
+function openShop() { gameState = 'SHOP'; switchUI(); updateHUD(); }
+function startEndless() { gameMode = 'ENDLESS'; currentLevel = 1; isEndlessVersus = false; startLevel(); }
+
+function buyItem(type) {
+    if (type === 'jump') {
+        if (gold >= 80) {
+            gold -= 80; skipCards++;
+            alert(t('alert_got_item', {item: t('item_jump_name')}));
+        } else { alert(t('alert_no_gold')); return; }
+    } else if (type === 'rewind') {
+        if (gold >= 25) { 
+            gold -= 25; rewindCards++;
+            alert(t('alert_got_item', {item: t('item_rewind_name')}));
+        } else { alert(t('alert_no_gold')); return; }
+    } else if (type === 'invincible') {
+        if (gold >= 50) {
+            gold -= 50; invincibleCards++;
+            alert(t('alert_got_item', {item: t('item_invincible_name')}));
+        } else { alert(t('alert_no_gold')); return; }
+    }
+    saveGame(); updateHUD();
+}
+
+function refreshToolVisibility() {
+    const promptOpen = document.getElementById('purchase-prompt').style.display === 'flex';
+    document.getElementById('game-tools').style.display = (gameState === 'PLAYING' && gameMode !== 'VERSUS' && !promptOpen) ? 'flex' : 'none';
+    document.getElementById('mobile-controls').style.display = (gameState === 'PLAYING' && !promptOpen && isTouchDevice) ? 'flex' : 'none';
+}
+
+function closePurchasePrompt() {
+    pendingPurchase = null;
+    gamePaused = false;
+    document.getElementById('purchase-prompt').style.display = 'none';
+    refreshToolVisibility();
+}
+
+function showPurchasePrompt(type) {
+    pendingPurchase = type;
+    gamePaused = true;
+    for (let k in keys) keys[k] = false;
+    let name = "", price = 0;
+    if (type === 'skip') { name = t('item_jump_name'); price = 80; }
+    if (type === 'rewind') { name = t('item_rewind_name'); price = 25; }
+    if (type === 'invincible') { name = t('item_invincible_name'); price = 50; }
+    
+    document.getElementById('prompt-msg').innerHTML = t('prompt_buy_msg', {name: name, price: price});
+    document.getElementById('btn-prompt-buy').innerText = t('prompt_buy');
+    document.getElementById('btn-prompt-cancel').innerText = t('prompt_cancel');
+    document.getElementById('purchase-prompt').style.display = 'flex';
+    refreshToolVisibility();
+}
+
+document.getElementById('btn-prompt-buy').onclick = () => {
+    let price = 0;
+    if (pendingPurchase === 'skip') { price = 80; }
+    if (pendingPurchase === 'rewind') { price = 25; }
+    if (pendingPurchase === 'invincible') { price = 50; }
+
+    if (gold >= price) {
+        gold -= price;
+        
+        if (pendingPurchase === 'skip') { skipCards++; executeUseItem('skip'); }
+        else if (pendingPurchase === 'rewind') { rewindCards++; executeUseItem('rewind'); }
+        else if (pendingPurchase === 'invincible') { invincibleCards++; executeUseItem('invincible'); }
+        
+        saveGame(); updateHUD();
+        closePurchasePrompt();
+    } else {
+        alert(t('alert_no_gold'));
+    }
+};
+
+document.getElementById('btn-prompt-cancel').onclick = () => {
+    closePurchasePrompt();
+};
+
+function executeUseItem(type) {
+    if (type === 'skip') {
+        if (gameState === 'PLAYING') { skipCards--; completeLevel(true); }
+    } else if (type === 'invincible') {
+        if (gameState !== 'PLAYING') return;
+        if (invincibleTimer > 0) { alert(t('alert_invincible_active')); return; }
+        invincibleCards--;
+        invincibleTimer = 600; 
+        spawnParticles(player.x + player.w/2, player.y + player.h/2, '#FFD700');
+    } else if (type === 'rewind') {
+        if (gameState === 'GAME_OVER') { useRewindInDeath(); }
+        else { alert(t('alert_rewind_only_death')); }
+    }
+    saveGame(); updateHUD();
+}
+
+document.getElementById('btn-skip').onclick = () => {
+    if (skipCards > 0) executeUseItem('skip');
+    else showPurchasePrompt('skip');
+};
+
+document.getElementById('btn-rewind').onclick = () => {
+    if (gameState !== 'GAME_OVER') { alert(t('alert_rewind_only_death')); return; }
+    if (rewindCards > 0) executeUseItem('rewind');
+    else showPurchasePrompt('rewind');
+};
+
+document.getElementById('btn-invincible').onclick = () => {
+    if (invincibleTimer > 0) { alert(t('alert_invincible_active')); return; }
+    if (invincibleCards > 0) executeUseItem('invincible');
+    else showPurchasePrompt('invincible');
+};
+
+function nextAction() { 
+    if (gameMode === 'ENDLESS') { 
+        currentLevel++; startLevel(); 
+    } else if (gameMode === 'CUSTOM') { 
+        exitLevelClear();
+    } else { 
+        goToMap(); 
+    } 
+}
+
+function quitLevel() {
+    if(confirm(t('alert_quit_confirm'))) { 
+        gems = 0; 
+        updateHUD(); 
+        if (gameMode === 'ENDLESS') {
+            backToMenu();
+        } else if (gameMode === 'CUSTOM') {
+            if (customSource === 'EDITOR') {
+                gameState = 'EDITOR';
+                switchUI();
+            } else {
+                backToMenu();
+            }
+        } else {
+            goToMap();
+        }
+    }
+}
+
+function exitLevelClear() {
+    if (gameMode === 'ENDLESS') {
+        backToMenu();
+    } else if (gameMode === 'CUSTOM') {
+        if (customSource === 'EDITOR') {
+            gameState = 'EDITOR';
+            switchUI();
+        } else {
+            backToMenu();
+        }
+    } else {
+        goToMap();
+    }
+}
+
+let cameraShake = 0, cameraX = 0, particles = [];
+let player = { x: 50, y: 440, w: 30, h: 40, vx: 0, vy: 0, speed: 5, jumpForce: -15, gravity: 0.6, maxFallSpeed: 15, onGround: false, color: '#111' };
+let spawnX = 50, spawnY = 440;
+let platforms = [], spikes = [], crystals = [], springs = [], fakeFlags = [], saws = [];
+let goal = null;
+let checkpoint = null;
+let mapCheckpointCell = null;
+let lastGoalCell = { c: 55, r: 14 };
+let levelSnapshot = {};
+let MAP_WIDTH = 2400; 
+let history = []; 
+let gameFrame = 0;
+const MAX_HISTORY = 60 * 10;
+
+function triggerGameOver(msgKey) {
+    if (gameMode === 'VERSUS') {
+        for (let p of platforms) { if (p.isFake) p.state = 'idle'; }
+        player.x = spawnX; player.y = spawnY; player.vx = 0; player.vy = 0; player.onGround = false;
+        cameraShake = 15;
+        spawnParticles(spawnX, spawnY, '#3498db');
+        return;
+    }
+    gameState = 'GAME_OVER';
+    document.getElementById('death-msg').innerText = t(msgKey);
+    switchUI();
+}
+
+const BUILT_IN_MAPS = []; 
+function seededRandom(seed) {
+    let s = seed >>> 0;
+    return function() {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+    };
+}
+function generateBuiltInLevels() {
+    let levels = [];
+    const COLS = 60; const ROWS = 15;
+
+    function buildBaseMap() {
+        let map = [];
+        for(let r=0; r<ROWS; r++) map.push(new Array(COLS).fill('0'));
+        for(let r=12; r<ROWS; r++) for(let c=0; c<COLS; c++) map[r][c] = '1';
+        return map;
+    }
+
+    let l1 = buildBaseMap();
+    l1[11][15] = '3'; l1[11][30] = '3'; l1[11][45] = '3';
+    l1[11][20] = '5'; l1[11][40] = '5'; l1[11][55] = '6';
+    levels.push(l1.map(row => row.join('')));
+
+    let l2 = buildBaseMap();
+    for(let r=12; r<ROWS; r++) {
+        for(let c=15; c<=17; c++) l2[r][c] = '0';
+        for(let c=30; c<=32; c++) l2[r][c] = '0';
+        for(let c=45; c<=47; c++) l2[r][c] = '0';
+    }
+    l2[11][20] = '3'; l2[11][38] = '3';
+    l2[11][24] = '5'; l2[11][42] = '5'; l2[11][55] = '6';
+    levels.push(l2.map(row => row.join('')));
+
+    let l3 = buildBaseMap();
+    for(let c=16; c<=22; c++) { for(let r=6; r<=11; r++) l3[r][c] = '1'; }
+    l3[11][13] = '8'; 
+    for(let c=36; c<=42; c++) { for(let r=6; r<=11; r++) l3[r][c] = '1'; }
+    l3[11][33] = '8'; 
+    l3[7][15] = '5'; l3[7][35] = '5'; l3[5][39] = '6'; 
+    levels.push(l3.map(row => row.join('')));
+
+    let l4 = buildBaseMap();
+    const rnd4 = seededRandom(20260404);
+    for(let r=12; r<ROWS; r++) for(let c=8; c<55; c++) l4[r][c] = '0'; 
+    for(let r=11; r<ROWS; r++) { for(let c=0; c<8; c++) l4[r][c] = '1'; for(let c=55; c<60; c++) l4[r][c] = '1'; }
+    let col = 8;
+    let gemCount = 0;
+    while (col < 55) {
+        let isFake = rnd4() < 0.4; 
+        l4[11][col] = isFake ? '2' : '1';
+        l4[12][col] = isFake ? '2' : '1';
+        if (!isFake && gemCount < 2 && rnd4() < 0.1) { l4[10][col] = '5'; gemCount++; }
+        col++;
+    }
+    l4[10][55] = '6';
+    levels.push(l4.map(row => row.join('')));
+
+    let l5 = buildBaseMap();
+    l5[11][15] = '4'; l5[11][25] = '4'; l5[11][35] = '4'; l5[11][42] = '4'; l5[11][50] = '4';
+    l5[11][20] = '5'; l5[11][45] = '5'; l5[11][55] = '6';
+    levels.push(l5.map(row => row.join('')));
+
+    let l6 = buildBaseMap();
+    l6[11][18] = '9'; l6[11][32] = '9'; l6[11][46] = '9';
+    l6[11][25] = '5'; l6[11][40] = '5'; l6[11][55] = '6';
+    levels.push(l6.map(row => row.join('')));
+
+    let l7 = buildBaseMap();
+    const rnd7 = seededRandom(20260707);
+    for(let r=10; r<ROWS; r++) for(let c=8; c<55; c++) l7[r][c] = '0';
+    for(let r=11; r<ROWS; r++) { for(let c=0; c<8; c++) l7[r][c] = '1'; for(let c=55; c<60; c++) l7[r][c] = '1'; }
+    let lastY = 11;
+    col = 8;
+    gemCount = 0;
+    while (col < 52) {
+        col += 5; 
+        if (col > 52) break;
+        let currentY = lastY + (rnd7() > 0.5 ? -1 : 1);
+        if (currentY < 8) currentY = 8;
+        if (currentY > 11) currentY = 11;
+        for(let k=0; k<2; k++) { l7[currentY][col+k] = '1'; }
+        if (gemCount < 2 && rnd7() < 0.5) { l7[currentY-1][col] = '5'; gemCount++; }
+        lastY = currentY;
+    }
+    l7[10][55] = '6';
+    levels.push(l7.map(row => row.join('')));
+
+    let l8 = buildBaseMap();
+    for(let r=12; r<ROWS; r++) for(let c=15; c<=17; c++) l8[r][c] = '0'; 
+    l8[11][25] = '3'; l8[11][30] = '4';
+    for(let c=38; c<=39; c++) { l8[11][c] = '2'; l8[12][c] = '2'; } 
+    l8[11][46] = '9';
+    l8[11][20] = '5'; l8[11][42] = '5';
+    l8[11][50] = '7'; l8[11][55] = '6';
+    levels.push(l8.map(row => row.join('')));
+    return levels;
+}
+BUILT_IN_MAPS.push(...generateBuiltInLevels());
+
+function generateEndlessLevel(wave) {
+    try {
+        const COLS = 60; const ROWS = 15;
+        let map = [];
+        for(let r=0; r<ROWS; r++) map.push(new Array(COLS).fill('0'));
+        for(let r=12; r<ROWS; r++) { for(let c=0; c<COLS; c++) map[r][c] = '1'; }
+        let diff = Math.min(0.2 + wave * 0.05, 0.6); 
+        let safeZones = new Set();
+        let c = 8;
+        while (c < 52) {
+            let rand = Math.random();
+            if (rand < 0.15 + wave * 0.02 && c < 46 && c > 10) {
+                let gapWidth = Math.floor(Math.random() * 3) + 2;
+                if (c - 1 >= 8) safeZones.add(c - 1);
+                if (c - 2 >= 8) safeZones.add(c - 2);
+                for (let i = 0; i < gapWidth; i++) {
+                    for(let r=12; r<ROWS; r++) { if (map[r] && map[r][c+i] !== undefined) map[r][c+i] = '0'; }
+                }
+                if (c + gapWidth < 52) safeZones.add(c + gapWidth);
+                if (c + gapWidth + 1 < 52) safeZones.add(c + gapWidth + 1);
+                c += gapWidth; 
+                continue;
+            }
+            if (!safeZones.has(c) && map[11][c] === '0' && map[12][c] === '1') {
+                if (rand < diff * 0.4) map[11][c] = '3';
+                else if (rand < diff * 0.7) map[11][c] = '4';
+                else if (rand < diff && wave >= 3) map[11][c] = '9';
+            }
+            c++;
+        }
+        let emptyCols = [];
+        for (let col = 10; col < 52; col++) {
+            if (!safeZones.has(col) && map[11][col] === '0' && map[12][col] === '1') emptyCols.push(col);
+        }
+        emptyCols.sort(() => Math.random() - 0.5);
+        function countType(type) { let count = 0; for(let i=8; i<52; i++) if(map[11][i] === type) count++; return count; }
+        let totalSpikes = countType('3') + countType('4');
+        if (totalSpikes < 5) {
+            let need = 5 - totalSpikes;
+            for (let i = 0; i < need; i++) {
+                if (emptyCols.length === 0) break;
+                let col = emptyCols.pop();
+                map[11][col] = '4';
+            }
+        }
+        if (countType('9') < 1 && emptyCols.length > 0) {
+            let col = emptyCols.pop();
+            map[11][col] = '9';
+        }
+        let gemsPlaced = 0;
+        let gemCols = emptyCols.filter(col => map[11][col] === '0');
+        while (gemsPlaced < 2 && gemCols.length > 0) {
+            let col = gemCols.pop();
+            map[11][col] = '5'; 
+            gemsPlaced++;
+        }
+        if (gemsPlaced < 2) {
+            for (let col = 10; col < 52; col++) {
+                if (map[11][col] === '0' && map[12][col] === '1') {
+                    map[11][col] = '5';
+                    gemsPlaced++;
+                    if (gemsPlaced >= 2) break;
+                }
+            }
+        }
+        for(let col=52; col<56; col++) {
+            for(let r=11; r<ROWS; r++) map[r][col] = '1';
+            map[11][col] = '0'; 
+            map[10][col] = '0';
+        }
+        if (map[11] && map[11][56] !== undefined) map[11][56] = '6';
+        return map.map(row => row.join(''));
+    } catch(e) {
+        let fallback = [];
+        for(let r=0; r<15; r++) {
+            let row = "";
+            for(let c=0; c<60; c++) row += (r >= 12) ? "1" : "0";
+            fallback.push(row);
+        }
+        return fallback;
+    }
+}
+
+function parseMap(mapData) {
+    platforms = []; spikes = []; crystals = []; springs = []; fakeFlags = []; saws = [];
+    goal = null;
+    mapCheckpointCell = null;
+    let foundGoal = false;
+    let tile = 40;
+    if(!mapData) return;
+    for (let r = 0; r < mapData.length; r++) {
+        for (let c = 0; c < mapData[r].length; c++) {
+            let char = mapData[r][c];
+            let x = c * tile;
+            let y = r * tile;
+            if (char === '1') platforms.push({ x: x, y: y, w: tile, h: tile, color: '#228B22', topColor: '#32CD32', isFake: false });
+            else if (char === '2') platforms.push({ x: x, y: y, w: tile, h: tile, color: '#228B22', topColor: '#32CD32', isFake: true, column: c, state: 'idle' }); 
+            else if (char === '3') spikes.push({ x: x, y: y, w: 30, h: 30, type: 'normal', active: true });
+            else if (char === '4') spikes.push({ x: x, y: y, w: 30, h: 30, type: 'hidden', active: false, triggerDist: 80 });
+            else if (char === '5') crystals.push({ x: x + 10, y: y + 10, w: 20, h: 20, collected: false });
+            else if (char === '6') { goal = { x: x, y: y - 20, w: tile, h: 60, color: '#FF4500', flagColor: '#32CD32' }; lastGoalCell = { c: c, r: r }; foundGoal = true; }
+            else if (char === '7') fakeFlags.push({ x: x, y: y - 20, w: tile, h: 60 });
+            else if (char === '8') springs.push({ x: x + 10, y: y + 20, w: 20, h: 20, compress: 0 });
+            else if (char === '9') saws.push({ x: x + 20, y: y + 20, r: 20, speed: 2.5, minX: x - 60, maxX: x + 60, angle: 0 });
+            else if (char === 'C') mapCheckpointCell = { c: c, r: r };
+        }
+    }
+    // 地图里没有终点时，在地图右端的地面上补一个；找不到地面就放在右下角
+    if (!foundGoal) {
+        const cols = mapData[0] ? mapData[0].length : 60;
+        const rows = mapData.length;
+        let gc = cols - 1, gr = rows - 1;
+        for (let cc = cols - 1; cc >= 0; cc--) {
+            const topY = groundTopAt(cc * tile + tile / 2);
+            if (topY !== null) {
+                gc = cc;
+                gr = Math.max(0, Math.min(rows - 1, Math.floor(topY / tile)));
+                break;
+            }
+        }
+        lastGoalCell = { c: gc, r: gr };
+        goal = { x: gc * tile, y: gr * tile - 20, w: tile, h: 60, color: '#FF4500', flagColor: '#32CD32' };
+    }
+    MAP_WIDTH = Math.max(800, (mapData[0] ? mapData[0].length : 60) * tile);
+}
+
+function groundTopAt(x) {
+    const ys = [];
+    for (let p of platforms) {
+        if (p.isFake) continue;
+        if (p.x <= x && p.x + p.w > x) ys.push(p.y);
+    }
+    if (ys.length === 0) return null;
+    ys.sort((a, b) => b - a);
+    let top = ys[0];
+    for (let y of ys) {
+        if (y === top - 40) top = y;
+        else if (y < top - 40) break;
+    }
+    return top;
+}
+
+function findSpawnPoint() {
+    const sampleXs = [65, 50, 5, 105, 145, 185];
+    for (let x of sampleXs) {
+        let g = groundTopAt(x);
+        if (g === null) continue;
+        let y = g - player.h;
+        let guard = 0;
+        while (guard++ < 15 && platforms.some(p => !p.isFake && isColliding({ x: x - player.w / 2, y: y, w: player.w, h: player.h }, p))) {
+            y -= 40;
+        }
+        if (y < 0) y = 0;
+        return { x: Math.max(0, x - player.w / 2), y: y };
+    }
+    return { x: 50, y: 440 };
+}
+
+function placeCheckpoint() {
+    checkpoint = null;
+    if (!platforms.length) { checkpoint = null; return; }
+    const cols = Math.max(1, Math.round(MAP_WIDTH / 40));
+    const mid = Math.floor(cols / 2);
+    const order = [];
+    for (let d = 0; d <= 14; d++) {
+        if (mid - d >= 0) order.push(mid - d);
+        if (d > 0 && mid + d < cols) order.push(mid + d);
+    }
+    for (const c of order) {
+        const cx = c * 40 + 20;
+        const topY = groundTopAt(cx);
+        if (topY === null) { continue; }
+        if (goal && Math.abs(goal.x - (c * 40)) < 80) continue;
+        const busy = spikes.some(s => Math.abs(s.x - (c * 40)) < 60 && s.y >= topY - 80 && s.y <= topY)
+            || saws.some(s => Math.abs(s.x - cx) < 70 && s.y >= topY - 120 && s.y <= topY)
+            || fakeFlags.some(f => Math.abs(f.x - (c * 40)) < 60);
+        if (busy) continue;
+        checkpoint = { x: c * 40 + 8, y: topY - 60, w: 24, h: 60, active: false };
+        return;
+    }
+}
+
+function applySpawn() {
+    const sp = findSpawnPoint();
+    spawnX = sp.x; spawnY = sp.y;
+    player.x = spawnX; player.y = spawnY;
+    player.vx = 0; player.vy = 0; player.onGround = false;
+    const customMapMode = (gameMode === 'CUSTOM') || (gameMode === 'VERSUS' && currentLevel === 99);
+    if (mapCheckpointCell) {
+        const cx = mapCheckpointCell.c * 40;
+        const baseY = (mapCheckpointCell.r + 1) * 40;
+        checkpoint = { x: cx + 8, y: baseY - 60, w: 24, h: 60, active: false };
+    } else if (customMapMode) {
+        checkpoint = null;
+    } else {
+        placeCheckpoint();
+    }
+}
+
+function startLevel() {
+    gameState = 'PLAYING'; closePurchasePrompt(); gems = 0; updateHUD();
+    invincibleTimer = 0;
+    gameFrame = 0;
+    collapseGameDock();
+    
+    if (gameMode === 'VERSUS') {
+        if (isEndlessVersus) { parseMap(generateEndlessLevel(currentLevel)); }
+        else if (currentLevel === 99) { }
+        else { parseMap(BUILT_IN_MAPS[currentLevel - 1]); }
+    }
+    else if (gameMode === 'MAIN') { parseMap(BUILT_IN_MAPS[currentLevel - 1]); } 
+    else if (gameMode === 'CUSTOM') { } 
+    else { parseMap(generateEndlessLevel(currentLevel)); }
+    
+    if (platforms.length === 0) {
+        platforms.push({ x: 0, y: 560, w: MAP_WIDTH, h: 40, color: '#228B22', topColor: '#32CD32', isFake: false });
+    }
+
+    applySpawn();
+    cameraX = 0; particles = []; cameraShake = 0; history = [];
+    levelSnapshot = {
+        platforms: JSON.parse(JSON.stringify(platforms)), spikes: JSON.parse(JSON.stringify(spikes)),
+        crystals: JSON.parse(JSON.stringify(crystals)), springs: JSON.parse(JSON.stringify(springs)),
+        fakeFlags: JSON.parse(JSON.stringify(fakeFlags)), saws: JSON.parse(JSON.stringify(saws)),
+        goal: JSON.parse(JSON.stringify(goal))
+    };
+    switchUI(); 
+}
+
+function resetLevel() {
+    closePurchasePrompt();
+    platforms = JSON.parse(JSON.stringify(levelSnapshot.platforms));
+    spikes = JSON.parse(JSON.stringify(levelSnapshot.spikes));
+    crystals = JSON.parse(JSON.stringify(levelSnapshot.crystals));
+    springs = JSON.parse(JSON.stringify(levelSnapshot.springs));
+    fakeFlags = JSON.parse(JSON.stringify(levelSnapshot.fakeFlags));
+    saws = JSON.parse(JSON.stringify(levelSnapshot.saws));
+    goal = JSON.parse(JSON.stringify(levelSnapshot.goal));
+    history = []; gems = 0; gameFrame = 0; updateHUD();
+    player.x = spawnX; player.y = spawnY; player.vx = 0; player.vy = 0; player.onGround = false;
+    particles = []; cameraShake = 0; gameState = 'PLAYING';
+    invincibleTimer = 0;
+    for(let k in keys) keys[k] = false; 
+    switchUI();
+}
+
+function useRewindInDeath() {
+    if (rewindCards > 0) {
+        if (history.length > 0) {
+            rewindCards--;
+            let targetIdx = Math.max(0, history.length - 120);
+            let safeSpot = history[0]; 
+            let foundSafe = false;
+            for (let i = targetIdx; i >= 0; i--) {
+                if (history[i].onGround) { safeSpot = history[i]; foundSafe = true; break; }
+            }
+            if (!foundSafe) safeSpot = { x: spawnX, y: spawnY, onGround: true, frame: 0, gems: 0 };
+            player.x = safeSpot.x; player.y = safeSpot.y; 
+            player.vx = 0; player.vy = 0; player.onGround = true;
+            for (let p of platforms) { if (p.isFake) p.state = 'idle'; }
+            for (let k in keys) keys[k] = false;
+            const safeFrame = safeSpot.frame || 0;
+            for (let c of crystals) {
+                if (c.collected && (c.collectedFrame || 0) > safeFrame) { c.collected = false; c.collectedFrame = 0; }
+            }
+            gems = crystals.filter(c => c.collected).length;
+            if (typeof safeSpot.gems === 'number' && safeSpot.gems < gems) gems = safeSpot.gems;
+            gameState = 'PLAYING';
+            history = []; cameraShake = 15; 
+            saveGame(); updateHUD();
+            spawnParticles(player.x + player.w/2, player.y + player.h/2, '#FFD700');
+            switchUI();
+        } else {
+            alert(t('alert_rewind_no_history'));
+        }
+    } else {
+        alert(t('alert_rewind_not_enough'));
+    }
+}
+
+function completeLevel(byJump = false) {
+    gameState = 'LEVEL_CLEAR'; switchUI();
+    let earnedGold = 0;
+    if (!byJump) { earnedGold = gems * 5; gold += earnedGold; }
+    document.getElementById('level-title').innerText = byJump ? t('level_skip') : t('level_clear');
+    document.getElementById('level-reward').innerText = byJump ? t('level_reward_skip') : t('level_reward', {gems: gems, gold: earnedGold});
+    if (gameMode === 'MAIN' && currentLevel >= unlockedLevel) { unlockedLevel = Math.min(currentLevel + 1, 8); }
+    saveGame(); updateHUD();
+}
+
+function isColliding(r1, r2) { return r1.x < r2.x + r2.w && r1.x + r1.w > r2.x && r1.y < r2.y + r2.h && r1.y + r1.h > r2.y; }
+function spawnParticles(x, y, color) { for (let i = 0; i < 10; i++) particles.push({ x: x, y: y, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, life: 30, color: color }); }
+
+function update() {
+    if (gameState !== 'PLAYING' || gamePaused) return;
+    if (gameMode === 'VERSUS' && myFinished) return;
+
+    gameFrame++;
+
+    if (invincibleTimer > 0) {
+        invincibleTimer--;
+        document.getElementById('hud-invincible').style.display = 'block';
+        document.getElementById('ui-invincible-time').innerText = Math.ceil(invincibleTimer / 60);
+    } else {
+        document.getElementById('hud-invincible').style.display = 'none';
+    }
+
+    if (history.length > MAX_HISTORY) history.shift();
+    history.push({ x: player.x, y: player.y, vx: player.vx, vy: player.vy, onGround: player.onGround, frame: gameFrame, gems: gems });
+
+    if (keys.a) player.vx = -player.speed;
+    else if (keys.d) player.vx = player.speed;
+    else player.vx = 0; 
+
+    if ((keys.w || keys.space) && player.onGround) { player.vy = player.jumpForce; player.onGround = false; }
+
+    player.vy += player.gravity;
+    if (player.vy > player.maxFallSpeed) player.vy = player.maxFallSpeed;
+    if (player.x < 0) player.x = 0;
+    if (player.x > MAP_WIDTH - player.w) player.x = MAP_WIDTH - player.w;
+
+    for (let p of platforms) {
+        if (p.isFake && p.state === 'idle') {
+            let distX = Math.abs((player.x + player.w/2) - (p.x + p.w/2));
+            let feet = player.y + player.h;
+            if (distX < 45 && feet >= p.y - 10 && feet <= p.y + 14) {
+                for (let otherP of platforms) {
+                    if (otherP.isFake && otherP.column === p.column) otherP.state = 'gone';
+                }
+                cameraShake = 10; 
+                spawnParticles(p.x + p.w/2, p.y + 10, '#FFFFFF'); 
+            }
+        }
+    }
+
+    player.x += player.vx;
+    for (let p of platforms) {
+        if (p.isFake && p.state === 'gone') continue; 
+        if (isColliding(player, p)) {
+            if (player.vx > 0) player.x = p.x - player.w; else if (player.vx < 0) player.x = p.x + p.w;
+            player.vx = 0;
+        }
+    }
+
+    player.y += player.vy;
+    player.onGround = false;
+    for (let p of platforms) {
+        if (p.isFake && p.state === 'gone') continue; 
+        if (isColliding(player, p)) {
+            if (player.vy > 0) { player.y = p.y - player.h; player.onGround = true; }
+            else if (player.vy < 0) { player.y = p.y + p.h; }
+            player.vy = 0;
+        }
+    }
+
+    if (checkpoint && !checkpoint.active && isColliding(player, checkpoint)) {
+        checkpoint.active = true;
+        spawnX = checkpoint.x + checkpoint.w / 2 - player.w / 2;
+        spawnY = checkpoint.y + checkpoint.h - player.h;
+        cameraShake = 6;
+        spawnParticles(checkpoint.x + checkpoint.w / 2, checkpoint.y + 12, '#2ecc71');
+        updateHUD();
+    }
+
+    for (let sp of springs) {
+        if (sp.compress > 0) sp.compress -= 0.1;
+        let triggerBox = { x: sp.x - 5, y: sp.y - 10, w: sp.w + 10, h: 15 };
+        if (isColliding(player, triggerBox) && player.vy >= 0) {
+            player.vy = -22; player.y = sp.y - player.h - 5; sp.compress = 1; 
+            spawnParticles(sp.x + sp.w/2, sp.y, '#FF9800'); cameraShake = 5;
+        }
+    }
+
+    for (let s of spikes) {
+        if (s.type === 'hidden' && !s.active) {
+            if (Math.abs(player.x - s.x) < s.triggerDist && Math.abs(player.y - s.y) < 80) s.active = true;
+        }
+        if (s.active && isColliding(player, s)) {
+            if (invincibleTimer <= 0) { cameraShake = 15; triggerGameOver('death_spike'); return; }
+        }
+    }
+
+    for (let sw of saws) {
+        sw.x += sw.speed;
+        sw.angle += 0.2;
+        if (sw.x > sw.maxX) sw.speed = -Math.abs(sw.speed);
+        if (sw.x < sw.minX) sw.speed = Math.abs(sw.speed);
+
+        let dx = (player.x + player.w/2) - sw.x;
+        let dy = (player.y + player.h/2) - sw.y;
+        if (Math.sqrt(dx*dx + dy*dy) < sw.r + player.w/2.5) {
+            if (invincibleTimer <= 0) { cameraShake = 15; triggerGameOver('death_saw'); return; }
+        }
+    }
+
+    for (let ff of fakeFlags) {
+        if (isColliding(player, ff)) {
+            if (invincibleTimer <= 0) { cameraShake = 20; triggerGameOver('death_fake_goal'); return; }
+        }
+    }
+
+    if (player.y > canvas.height) { triggerGameOver('death_fall'); return; }
+
+    for (let c of crystals) {
+        if (!c.collected && isColliding(player, c)) {
+            c.collected = true; c.collectedFrame = gameFrame; gems += 1; 
+            spawnParticles(c.x + c.w/2, c.y + c.h/2, '#00FFFF'); updateHUD();
+        }
+    }
+
+    if (goal && isColliding(player, goal)) {
+        if (gameMode === 'VERSUS') { versusFinish(true); }
+        else completeLevel(false);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.2; p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+    }
+    if (cameraShake > 0) cameraShake *= 0.9;
+    cameraX = player.x - canvas.width / 3; 
+    if (cameraX < 0) cameraX = 0; if (cameraX > MAP_WIDTH - canvas.width) cameraX = MAP_WIDTH - canvas.width;
+
+    if (gameMode === 'VERSUS' && net && net.conn && net.conn.open) {
+        raceFrameCount++;
+        if (raceFrameCount % 3 === 0) {
+            net.send({ type: 'state', x: player.x, y: player.y, vx: player.vx, vy: player.vy, onGround: player.onGround });
+        }
+    }
+}
+
+let mapCameraX = 0, isDraggingMap = false, dragStartX = 0;
+let editorCameraX = 0, isDraggingEditor = false, dragMovedDistance = 0;
+
+function handlePointerStart(clientX) {
+    if (gameState === 'WORLD_MAP') { isDraggingMap = true; dragStartX = clientX; dragMovedDistance = 0; } 
+    else if (gameState === 'EDITOR') { isDraggingEditor = true; dragStartX = clientX; dragMovedDistance = 0; }
+}
+
+function handlePointerMove(clientX) {
+    if (isDraggingMap) {
+        dragMovedDistance += Math.abs(clientX - dragStartX);
+        mapCameraX -= (clientX - dragStartX) * 1.5;
+        mapCameraX = Math.max(0, Math.min(1400, mapCameraX));
+        dragStartX = clientX;
+    }
+    if (isDraggingEditor) {
+        let dx = clientX - dragStartX;
+        dragMovedDistance += Math.abs(dx);
+        editorCameraX -= dx * 1.5;
+        let maxEditorCam = currentEditMap.length > 0 ? Math.max(0, currentEditMap[0].length * 40 - 800) : 0;
+        editorCameraX = Math.max(0, Math.min(maxEditorCam, editorCameraX)); 
+        dragStartX = clientX;
+    }
+}
+
+function handlePointerEnd(e) {
+    if (isDraggingMap) isDraggingMap = false;
+    if (gameState === 'EDITOR' && isDraggingEditor) {
+        isDraggingEditor = false;
+        if (dragMovedDistance < 5) handleEditorClick(e);
+    }
+}
+
+canvas.addEventListener('mousedown', (e) => { handlePointerStart(e.clientX); });
+canvas.addEventListener('mousemove', (e) => { handlePointerMove(e.clientX); });
+canvas.addEventListener('mouseup', (e) => { handlePointerEnd(e); });
+canvas.addEventListener('mouseleave', () => { isDraggingMap = false; isDraggingEditor = false; });
+canvas.addEventListener('touchstart', (e) => { if (e.touches.length > 1) return; handlePointerStart(e.touches[0].clientX); }, {passive: false});
+canvas.addEventListener('touchmove', (e) => { if (e.touches.length > 1) return; if (isDraggingMap || isDraggingEditor) e.preventDefault(); handlePointerMove(e.touches[0].clientX); }, {passive: false});
+canvas.addEventListener('touchend', (e) => { if (e.changedTouches.length > 0) handlePointerEnd(e.changedTouches[0]); });
+
+canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+});
+
+canvas.addEventListener('click', (e) => {
+    if (gameState !== 'WORLD_MAP') return;
+    if (dragMovedDistance > 6) return;
+    let rect = canvas.getBoundingClientRect();
+    let clickX = (e.clientX - rect.left) * (canvas.width / rect.width) + mapCameraX;
+    let clickY = (e.clientY - rect.top) * (canvas.height / rect.height);
+    for (let i = 1; i <= 8; i++) {
+        let d = { x: 120 + (i-1)*180, y: 450, level: i };
+        if (clickX > d.x - 40 && clickX < d.x + 40 && clickY > d.y - 80 && clickY < d.y + 50) {
+            if (d.level <= unlockedLevel) { currentLevel = d.level; gameMode = 'MAIN'; startLevel(); }
+            else alert(t('alert_need_unlock'));
+        }
+    }
+});
+
+function drawWorldMap() {
+    ctx.fillStyle = '#2c3e50'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save(); ctx.translate(-mapCameraX, 0);
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 4; ctx.setLineDash([10, 15]);
+    ctx.beginPath(); ctx.moveTo(120, 500); ctx.lineTo(120 + 7*180, 500); ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (let i = 1; i <= 8; i++) {
+        let d = { x: 120 + (i-1)*180, y: 450, level: i };
+        let isUnlocked = d.level <= unlockedLevel;
+        ctx.fillStyle = isUnlocked ? '#FFD700' : '#888';
+        ctx.font = 'bold 18px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(i18n[currentLang].level_names[i-1], d.x, d.y - 90);
+        ctx.textAlign = 'left';
+
+        ctx.save();
+        if (i === 1) { 
+            ctx.fillStyle = '#228B22'; ctx.fillRect(d.x - 60, d.y + 50, 120, 20);
+            ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(d.x - 50, d.y - 30, 15, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(d.x + 50, d.y - 40, 12, 0, Math.PI*2); ctx.fill();
+        } 
+        else if (i === 2) { 
+            ctx.fillStyle = '#111'; ctx.fillRect(d.x - 80, d.y + 50, 160, 20);
+            ctx.fillStyle = '#7f8c8d'; ctx.fillRect(d.x - 70, d.y + 30, 30, 20); ctx.fillRect(d.x + 40, d.y + 30, 30, 20);
+        } 
+        else if (i === 3) { 
+            ctx.fillStyle = '#FF9800'; ctx.fillRect(d.x - 40, d.y + 50, 80, 10); 
+            ctx.fillStyle = '#333'; ctx.fillRect(d.x - 25, d.y + 20, 10, 30); ctx.fillRect(d.x + 15, d.y + 20, 10, 30); 
+            ctx.fillStyle = '#FFD700'; 
+            for(let k=0; k<2; k++) { ctx.beginPath(); ctx.moveTo(d.x - 30 + k*40, d.y - 10); ctx.lineTo(d.x - 20 + k*40, d.y - 20); ctx.lineTo(d.x - 20 + k*40, d.y); ctx.fill(); }
+        } 
+        else if (i === 4) { 
+            ctx.fillStyle = '#9b59b6'; ctx.font = 'bold 30px Arial'; ctx.fillText('?', d.x - 60, d.y - 20); ctx.fillText('?', d.x + 45, d.y + 20);
+            ctx.strokeStyle = 'rgba(155, 89, 182, 0.4)'; ctx.lineWidth = 2; ctx.strokeRect(d.x - 50, d.y - 60, 100, 120);
+        } 
+        else if (i === 5) { 
+            ctx.fillStyle = '#1e5631'; ctx.fillRect(d.x - 60, d.y + 50, 120, 20);
+            ctx.fillStyle = '#888'; 
+            ctx.beginPath(); ctx.moveTo(d.x - 60, d.y + 50); ctx.lineTo(d.x - 50, d.y + 20); ctx.lineTo(d.x - 40, d.y + 50); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(d.x + 40, d.y + 50); ctx.lineTo(d.x + 50, d.y + 20); ctx.lineTo(d.x + 60, d.y + 50); ctx.fill();
+        } 
+        else if (i === 6) { 
+            ctx.fillStyle = '#641e16'; ctx.fillRect(d.x - 60, d.y + 50, 120, 20);
+            ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(d.x - 60, d.y - 20, 18, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(d.x + 60, d.y + 20, 18, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#888'; ctx.beginPath(); ctx.arc(d.x - 60, d.y - 20, 8, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(d.x + 60, d.y + 20, 8, 0, Math.PI*2); ctx.fill();
+        } 
+        else if (i === 7) { 
+            ctx.fillStyle = 'rgba(255,255,255,0.8)'; 
+            ctx.beginPath(); ctx.arc(d.x, d.y + 60, 40, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(d.x - 70, d.y - 30, 20, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(d.x + 70, d.y - 10, 25, 0, Math.PI*2); ctx.fill();
+        } 
+        else if (i === 8) { 
+            ctx.fillStyle = 'rgba(241, 196, 15, 0.2)'; ctx.fillRect(d.x - 80, d.y - 80, 160, 160); 
+            ctx.fillStyle = '#FFD700'; ctx.font = '30px Arial'; ctx.fillText('👑', d.x - 15, d.y - 60); 
+            ctx.fillStyle = '#bdc3c7'; ctx.fillRect(d.x - 60, d.y + 50, 120, 20);
+        }
+        ctx.restore();
+
+        ctx.fillStyle = isUnlocked ? '#8e44ad' : '#7f8c8d'; 
+        if (i === 4) { ctx.strokeStyle = isUnlocked ? '#8e44ad' : '#7f8c8d'; ctx.lineWidth = 4; ctx.strokeRect(d.x - 30, d.y - 50, 60, 100); } 
+        else { ctx.fillRect(d.x - 30, d.y - 50, 60, 100); }
+        
+        ctx.fillStyle = '#2c3e50'; ctx.fillRect(d.x - 15, d.y - 30, 30, 80);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 24px Arial'; ctx.textAlign = 'center'; ctx.fillText(i, d.x, d.y + 10);
+        ctx.textAlign = 'left';
+
+        if (!isUnlocked) { 
+            ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.arc(d.x, d.y - 60, 15, 0, Math.PI*2); ctx.fill(); 
+            ctx.fillStyle = '#fff'; ctx.fillRect(d.x - 5, d.y - 65, 10, 10);
+        }
+    }
+    ctx.restore();
+}
+
+function drawCheckeredFlag(x, y, w, h) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y + h / 2);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+    ctx.clip();
+    const cell = 6;
+    for (let row = 0; row * cell < h; row++) {
+        for (let col = 0; col * cell < w; col++) {
+            ctx.fillStyle = ((row + col) % 2 === 0) ? '#111111' : '#f2f2f2';
+            ctx.fillRect(x + col * cell, y + row * cell, cell, cell);
+        }
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#1a1a1a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y + h / 2);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+    ctx.stroke();
+}
+
+function drawCheckpoint() {
+    if (!checkpoint) return;
+    const cp = checkpoint;
+    const cx = cp.x + cp.w / 2;
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 260);
+    const color = cp.active ? '#2ecc71' : '#e74c3c';
+    const glow = cp.active ? 'rgba(46,204,113,' : 'rgba(231,76,60,';
+
+    ctx.fillStyle = '#4d4d4d';
+    ctx.fillRect(cx - 12, cp.y + cp.h - 8, 24, 8);
+    ctx.fillStyle = '#6b6b6b';
+    ctx.fillRect(cx - 9, cp.y + cp.h - 13, 18, 5);
+    ctx.fillStyle = '#9a9a9a';
+    ctx.fillRect(cx - 2, cp.y + 14, 4, cp.h - 27);
+
+    ctx.save();
+    ctx.globalAlpha = 0.22 + 0.32 * pulse;
+    ctx.fillStyle = glow + '0.9)';
+    ctx.beginPath(); ctx.arc(cx, cp.y + 12, 14 + pulse * 6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(cx, cp.y + 12, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2; ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath(); ctx.arc(cx - 3, cp.y + 9, 3, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawGame() {
+    ctx.save();
+    if (cameraShake > 0.5) ctx.translate((Math.random() - 0.5) * cameraShake, (Math.random() - 0.5) * cameraShake);
+    let skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    skyGrad.addColorStop(0, '#87CEEB'); skyGrad.addColorStop(1, '#E0F6FF');
+    ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save(); ctx.translate(-cameraX, 0);
+
+    for (let p of platforms) {
+        if (p.isFake && p.state === 'gone') continue; 
+        ctx.fillStyle = '#D2B48C'; ctx.fillRect(p.x, p.y + 5, p.w, p.h - 5);
+        ctx.fillStyle = p.topColor; ctx.fillRect(p.x, p.y, p.w, 8);
+    }
+    
+    for (let sp of springs) {
+        ctx.save(); let h = 20; if (sp.compress > 0) h = 10;
+        ctx.fillStyle = '#333'; ctx.fillRect(sp.x + sp.w/2 - 2, sp.y + (20 - h), 4, h);
+        ctx.fillStyle = '#666'; ctx.fillRect(sp.x - 5, sp.y + (20 - h) - 5, sp.w + 10, 6);
+        ctx.restore();
+    }
+    for (let c of crystals) {
+        if (!c.collected) { ctx.fillStyle = '#00FFFF'; ctx.beginPath(); ctx.arc(c.x + 10, c.y + 10, 8, 0, Math.PI*2); ctx.fill(); }
+    }
+    for (let s of spikes) {
+        if (s.type === 'hidden' && !s.active) continue;
+        ctx.fillStyle = s.type === 'hidden' ? '#e74c3c' : '#888';
+        ctx.beginPath();
+        for (let i = 0; i < s.w; i += 15) { ctx.moveTo(s.x + i, s.y + s.h); ctx.lineTo(s.x + i + 7.5, s.y); ctx.lineTo(s.x + i + 15, s.y + s.h); }
+        ctx.fill();
+    }
+
+    for (let sw of saws) {
+        ctx.save(); ctx.translate(sw.x, sw.y); ctx.rotate(sw.angle);
+        ctx.fillStyle = '#c0392b'; ctx.beginPath();
+        for(let i=0; i<8; i++) { ctx.rotate(Math.PI/4); ctx.moveTo(0, 0); ctx.lineTo(-5, sw.r); ctx.lineTo(5, sw.r); }
+        ctx.fill();
+        ctx.fillStyle = '#888'; ctx.beginPath(); ctx.arc(0,0,sw.r*0.5, 0, Math.PI*2); ctx.fill();
+        ctx.restore();
+    }
+
+    for (let ff of fakeFlags) {
+        ctx.fillStyle = '#666'; ctx.fillRect(ff.x, ff.y, 5, ff.h);
+        drawCheckeredFlag(ff.x + 5, ff.y, 35, 30);
+    }
+
+    drawCheckpoint();
+
+    if (goal) {
+        ctx.fillStyle = '#666'; ctx.fillRect(goal.x, goal.y, 5, goal.h);
+        drawCheckeredFlag(goal.x + 5, goal.y, 35, 30);
+    }
+
+    for (let p of particles) { ctx.fillStyle = p.color; ctx.globalAlpha = p.life / 30; ctx.fillRect(p.x, p.y, 4, 4); ctx.globalAlpha = 1.0; }
+    
+    if (invincibleTimer > 0) {
+        let alpha = Math.sin(Date.now() / 100) * 0.3 + 0.7;
+        ctx.globalAlpha = alpha; ctx.fillStyle = '#FFD700';
+        ctx.beginPath(); ctx.arc(player.x + player.w/2, player.y + player.h/2, 35, 0, Math.PI*2); ctx.fill();
+        ctx.globalAlpha = 1.0;
+    }
+
+    if (gameMode === 'VERSUS' && peerPlayer.visible) {
+        ctx.globalAlpha = 0.65; ctx.fillStyle = '#3498db';
+        ctx.fillRect(peerPlayer.x + 5, peerPlayer.y + 10, 20, 25);
+        ctx.fillRect(peerPlayer.x + 8, peerPlayer.y, 14, 14);
+        ctx.fillRect(peerPlayer.x + 5, peerPlayer.y + 35, 8, 5);
+        ctx.fillRect(peerPlayer.x + 17, peerPlayer.y + 35, 8, 5);
+        ctx.globalAlpha = 1.0; ctx.fillStyle = '#3498db'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center';
+        ctx.fillText(currentLang === 'zh' ? '对手' : 'Opponent', peerPlayer.x + 15, peerPlayer.y - 8);
+        ctx.textAlign = 'left';
+    }
+
+    ctx.fillStyle = player.color;
+    ctx.fillRect(player.x + 5, player.y + 10, 20, 25); ctx.fillRect(player.x + 8, player.y, 14, 14);
+    ctx.fillRect(player.x + 5, player.y + 35, 8, 5); ctx.fillRect(player.x + 17, player.y + 35, 8, 5);
+    ctx.restore(); ctx.restore();
+}
+
+let currentEditMap = [];
+let editTileSize = 40;
+let selectedTool = 'platform';
+
+document.querySelectorAll('.ed-btn[data-type]').forEach(btn => {
+    btn.onclick = () => {
+        document.querySelectorAll('.ed-btn[data-type]').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedTool = btn.dataset.type;
+    };
+});
+
+const EDITOR_MAP_KEY = 'pixelAdventureEditMap';
+
+function saveEditorMap() {
+    if (!Array.isArray(currentEditMap) || currentEditMap.length !== 15) return;
+    safeStorageSet(EDITOR_MAP_KEY, JSON.stringify(currentEditMap.map(row => row.join(''))));
+}
+
+function loadEditorMap() {
+    try {
+        const raw = safeStorageGet(EDITOR_MAP_KEY);
+        if (!raw) return null;
+        const rows = JSON.parse(raw);
+        if (!Array.isArray(rows) || rows.length !== 15) return null;
+        if (!rows.every(r => typeof r === 'string' && (r.length === 40 || r.length === 60))) return null;
+        if (rows.some(r => r.length !== rows[0].length)) return null;
+        return rows.map(r => r.split(''));
+    } catch(e) { return null; }
+}
+
+function newEditorMap() {
+    currentEditMap = [];
+    for(let r=0; r<15; r++) currentEditMap.push(new Array(60).fill('0'));
+    for(let c=0; c<60; c++) currentEditMap[14][c] = '1';
+    currentEditMap[13][30] = 'C';
+    currentEditMap[14][55] = '6';
+    lastGoalCell = { c: 55, r: 14 };
+    editorCameraX = 0;
+}
+
+function ensureEditorGoal() {
+    if (!currentEditMap.length) return;
+    if (currentEditMap.some(row => row.indexOf('6') !== -1)) return;
+    const c = Math.max(0, Math.min(currentEditMap[0].length - 1, lastGoalCell.c));
+    const r = Math.max(0, Math.min(currentEditMap.length - 1, lastGoalCell.r));
+    currentEditMap[r][c] = '6';
+    lastGoalCell = { c: c, r: r };
+    saveEditorMap();
+}
+
+function openEditor() {
+    gameState = 'EDITOR'; editorCameraX = 0;
+    document.getElementById('editor-dock').classList.add('collapsed');
+    const saved = loadEditorMap();
+    if (saved) currentEditMap = saved; else newEditorMap();
+    lastGoalCell = { c: 55, r: 14 };
+    let found = false;
+    for (let r = 0; r < currentEditMap.length && !found; r++) {
+        for (let c = 0; c < currentEditMap[r].length; c++) {
+            if (currentEditMap[r][c] === '6') { lastGoalCell = { c: c, r: r }; found = true; break; }
+        }
+    }
+    ensureEditorGoal();
+    saveEditorMap();
+    switchUI();
+}
+
+document.getElementById('btn-editor-quit').onclick = () => { saveEditorMap(); if (confirm(t('alert_exit_editor'))) backToMenu(); };
+
+document.getElementById('btn-new-level').onclick = () => {
+    if (!confirm(t('alert_new_level'))) return;
+    newEditorMap();
+    saveEditorMap();
+    switchUI();
+};
+
+function handleEditorClick(e) {
+    let rect = canvas.getBoundingClientRect();
+    let x = (e.clientX - rect.left) * (canvas.width / rect.width) + editorCameraX;
+    let y = (e.clientY - rect.top) * (canvas.height / rect.height);
+    let c = Math.floor(x / editTileSize);
+    let r = Math.floor(y / editTileSize);
+    if (r >= 0 && r < 15 && c >= 0 && c < currentEditMap[0].length) { 
+        if (selectedTool === 'checkpoint') {
+            for(let i=0;i<15;i++) for(let j=0;j<currentEditMap[0].length;j++) if(currentEditMap[i][j]==='C') currentEditMap[i][j]='0';
+            let tr = r, tc = c;
+            if (currentEditMap[tr][tc] === '1') {
+                if (tr > 0 && currentEditMap[tr-1][tc] === '0') tr--;
+                else return;
+            }
+            currentEditMap[tr][tc] = 'C';
+            saveEditorMap();
+            return;
+        }
+        let mapChar = '0';
+        if (selectedTool === 'platform') mapChar = '1';
+        else if (selectedTool === 'fake_platform') mapChar = '2'; 
+        else if (selectedTool === 'spike') mapChar = '3';
+        else if (selectedTool === 'hidden_spike') mapChar = '4';
+        else if (selectedTool === 'gem') mapChar = '5';
+        else if (selectedTool === 'saw') mapChar = '9';
+        else if (selectedTool === 'goal') {
+            for(let i=0;i<15;i++) for(let j=0;j<currentEditMap[0].length;j++) if(currentEditMap[i][j]==='6') currentEditMap[i][j]='0';
+            mapChar = '6';
+        }
+        else if (selectedTool === 'fake_flag') mapChar = '7';
+        else if (selectedTool === 'spring') mapChar = '8';
+        else if (selectedTool === 'erase') mapChar = '0';
+        currentEditMap[r][c] = mapChar;
+        if (mapChar === '6') lastGoalCell = { c: c, r: r };
+        saveEditorMap();
+    }
+}
+
+function drawEditor() {
+    ctx.fillStyle = '#2c3e50'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.save(); ctx.translate(-editorCameraX, 0); 
+    for (let r = 0; r < 15; r++) {
+        for (let c = 0; c < currentEditMap[0].length; c++) { 
+            let x = c * editTileSize, y = r * editTileSize;
+            ctx.strokeStyle = '#444'; ctx.strokeRect(x, y, editTileSize, editTileSize);
+            let char = currentEditMap[r][c];
+            if (char === '1') { ctx.fillStyle = '#228B22'; ctx.fillRect(x, y, editTileSize, editTileSize); }
+            else if (char === '2') { 
+                ctx.fillStyle = '#c0392b'; ctx.fillRect(x, y, editTileSize, editTileSize); 
+                ctx.fillStyle = 'white'; ctx.font = 'bold 16px Arial'; ctx.textAlign = 'center';
+                ctx.fillText(currentLang === 'zh' ? "假" : "F", x + editTileSize/2, y + editTileSize/2 + 5); ctx.textAlign = 'left'; 
+            }
+            else if (char === '3') { ctx.fillStyle = '#888'; ctx.beginPath(); ctx.moveTo(x, y+40); ctx.lineTo(x+20, y); ctx.lineTo(x+40, y+40); ctx.fill(); }
+            else if (char === '4') { ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.moveTo(x, y+40); ctx.lineTo(x+20, y); ctx.lineTo(x+40, y+40); ctx.fill(); }
+            else if (char === '5') { ctx.fillStyle = '#0FF'; ctx.beginPath(); ctx.arc(x+20, y+20, 10, 0, Math.PI*2); ctx.fill(); }
+            else if (char === '6') { ctx.fillStyle = '#32CD32'; ctx.fillRect(x+15, y+10, 10, 30); ctx.beginPath(); ctx.moveTo(x+25, y+10); ctx.lineTo(x+35, y+15); ctx.lineTo(x+25, y+20); ctx.fill(); }
+            else if (char === '7') { ctx.fillStyle = '#32CD32'; ctx.fillRect(x+15, y+10, 10, 30); ctx.fillStyle = 'red'; ctx.fillText(currentLang === 'zh' ? "假" : "F", x+12, y+25); }
+            else if (char === '8') { ctx.fillStyle = '#FF9800'; ctx.fillRect(x+15, y+20, 10, 20); }
+            else if (char === '9') { ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(x+20, y+20, 15, 0, Math.PI*2); ctx.fill(); }
+            else if (char === 'C') {
+                ctx.fillStyle = '#4d4d4d'; ctx.fillRect(x+10, y+32, 20, 6);
+                ctx.fillStyle = '#9a9a9a'; ctx.fillRect(x+18, y+12, 4, 22);
+                ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.arc(x+20, y+10, 8, 0, Math.PI*2); ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.lineWidth = 1;
+            }
+        }
+    }
+    ctx.restore();
+}
+
+document.getElementById('btn-test-level').onclick = () => {
+    gameMode = 'CUSTOM'; customSource = 'EDITOR'; 
+    collapseGameDock();
+    ensureEditorGoal();
+    saveEditorMap();
+    parseMap(currentEditMap.map(row => row.join('')));
+    if (platforms.length === 0) platforms.push({ x: 0, y: 560, w: MAP_WIDTH, h: 40, color: '#228B22', topColor: '#32CD32', isFake: false });
+    applySpawn();
+    cameraX = 0; particles = []; cameraShake = 0; history = []; gems = 0; invincibleTimer = 0; gameFrame = 0;
+    levelSnapshot = {
+        platforms: JSON.parse(JSON.stringify(platforms)), spikes: JSON.parse(JSON.stringify(spikes)),
+        crystals: JSON.parse(JSON.stringify(crystals)), springs: JSON.parse(JSON.stringify(springs)),
+        fakeFlags: JSON.parse(JSON.stringify(fakeFlags)), saws: JSON.parse(JSON.stringify(saws)),
+        goal: JSON.parse(JSON.stringify(goal))
+    };
+    gameState = 'PLAYING'; switchUI();
+};
+
+function downloadFile(filename, content) {
+    const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+document.getElementById('btn-save-level').onclick = () => {
+    ensureEditorGoal();
+    saveEditorMap();
+    const data = {
+        type: 'pixel-adventure-level',
+        version: 1,
+        createdAt: new Date().toISOString(),
+        rows: currentEditMap.map(row => row.join(''))
+    };
+    const filename = `${getTodayString()}-map.json`;
+    downloadFile(filename, JSON.stringify(data, null, 2));
+    alert(t('alert_level_downloaded', {filename: filename}));
+};
+
+function triggerImportFile() {
+    const input = document.getElementById('import-file-input');
+    input.value = ''; input.click();
+}
+
+function handleImportFile(e) {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+        try {
+            const rows = parseLevelFile(String(reader.result));
+            loadCustomLevel(rows);
+        } catch (err) {
+            alert(t('alert_import_level_fail') + err.message);
+            console.error(err);
+        }
+    };
+    reader.onerror = () => alert(t('alert_read_fail'));
+    reader.readAsText(file);
+}
+document.getElementById('import-file-input').addEventListener('change', handleImportFile);
+
+function parseLevelFile(text) {
+    text = text.trim();
+    if (!text) throw new Error("File is empty");
+    let rows;
+    if (text.startsWith('{')) {
+        const data = JSON.parse(text);
+        if (!Array.isArray(data.rows)) throw new Error("Missing rows field");
+        rows = data.rows;
+    } else {
+        const decoded = atob(text.replace(/\s/g, ''));
+        const parts = decoded.split('|');
+        if (parts.length < 15) throw new Error("Old format rows too short");
+        rows = parts.slice(0, 15);
+    }
+    if (rows.length < 15) throw new Error("Rows too short (need 15)");
+    rows = rows.slice(0, 15);
+    if (rows.some(r => typeof r !== 'string' || (r.length !== 40 && r.length !== 60))) throw new Error("Invalid map data (40 or 60 cols)");
+    const width = rows[0].length;
+    if (rows.some(r => r.length !== width)) throw new Error("Rows have inconsistent width");
+    return rows;
+}
+
+function loadCustomLevel(rows) {
+    if (!isValidMapRows(rows)) { alert(t('alert_import_level_fail') + 'Invalid map rows'); return; }
+    rows = rows.slice(0, 15);
+    currentEditMap = rows.map(r => r.split(''));
+    gameMode = 'CUSTOM'; customSource = 'MENU'; 
+    collapseGameDock();
+    parseMap(currentEditMap.map(row => row.join('')));
+    editorCameraX = 0;
+    if (platforms.length === 0) platforms.push({ x: 0, y: 560, w: MAP_WIDTH, h: 40, color: '#228B22', topColor: '#32CD32', isFake: false });
+    applySpawn();
+    cameraX = 0; particles = []; cameraShake = 0; history = []; gems = 0; invincibleTimer = 0; gameFrame = 0;
+    levelSnapshot = {
+        platforms: JSON.parse(JSON.stringify(platforms)), spikes: JSON.parse(JSON.stringify(spikes)),
+        crystals: JSON.parse(JSON.stringify(crystals)), springs: JSON.parse(JSON.stringify(springs)),
+        fakeFlags: JSON.parse(JSON.stringify(fakeFlags)), saws: JSON.parse(JSON.stringify(saws)),
+        goal: JSON.parse(JSON.stringify(goal))
+    };
+    gameState = 'PLAYING'; switchUI(); updateHUD();
+}
+
+let net = null;
+let peerPlayer = { x: -100, y: -100, vx: 0, vy: 0, onGround: false, visible: false };
+let myFinished = false;
+let peerFinished = false;
+let raceFrameCount = 0;
+let onlineActive = false;
+let hostCustomMapRows = null;
+let isEndlessVersus = false;
+
+function openOnlineMenu() {
+    if (typeof Peer === 'undefined') { alert(t('alert_peer_unavailable')); return; }
+    gameState = 'ONLINE_SETUP'; switchUI();
+    let roomCode = Math.floor(1000 + Math.random() * 9000).toString();
+    document.getElementById('host-room-code').innerText = roomCode;
+    document.getElementById('host-waiting-text').innerText = t('host_wait');
+    document.getElementById('join-room-input').value = '';
+
+    if (net) net.close();
+    net = {
+        peer: null, conn: null, isHost: true,
+        send: function(data) { if (this.conn && this.conn.open) this.conn.send(data); },
+        close: function() { if (this.conn) this.conn.close(); if (this.peer) this.peer.destroy(); }
+    };
+
+    try {
+        net.peer = new Peer('pixel-race-' + roomCode, { debug: 1 });
+    } catch(e) {
+        console.error(e); alert(t('alert_network_err')); net = null; return;
+    }
+    net.peer.on('open', (id) => { });
+    net.peer.on('error', (err) => {
+        console.error(err);
+        if (err.type === 'unavailable-id') document.getElementById('host-waiting-text').innerText = t('wait_room_conflict');
+        else document.getElementById('host-waiting-text').innerText = t('wait_network_err');
+    });
+    net.peer.on('connection', (conn) => {
+        if (net.conn && net.conn.open) { try { conn.close(); } catch(e) {} return; }
+        net.conn = conn; setupConnection();
+    });
+}
+
+function joinGame() {
+    if (typeof Peer === 'undefined') { alert(t('alert_peer_unavailable')); return; }
+    let roomCode = document.getElementById('join-room-input').value.trim();
+    if (!/^\d{4}$/.test(roomCode)) { alert(t('alert_join_room_err')); return; }
+    if (net) net.close();
+    net = {
+        peer: null, conn: null, isHost: false,
+        send: function(data) { if (this.conn && this.conn.open) this.conn.send(data); },
+        close: function() { if (this.conn) this.conn.close(); if (this.peer) this.peer.destroy(); }
+    };
+
+    try {
+        net.peer = new Peer({ debug: 1 });
+    } catch(e) {
+        console.error(e); alert(t('alert_network_err')); net = null; return;
+    }
+    net.peer.on('open', () => {
+        net.conn = net.peer.connect('pixel-race-' + roomCode, { reliable: true });
+        net.conn.on('open', () => { setupConnection(); });
+        net.conn.on('error', (err) => { alert(t('alert_conn_fail')); });
+    });
+    net.peer.on('error', (err) => { console.error(err); alert(t('alert_network_err')); });
+}
+
+function setupConnection() {
+    if (onlineActive) return;
+    onlineActive = true;
+    gameMode = 'VERSUS';
+
+    net.conn.on('data', (data) => {
+        try {
+            let msg = typeof data === 'string' ? JSON.parse(data) : data;
+            handleNetMessage(msg);
+        } catch (e) { console.error("Parse error:", e); }
+    });
+    net.conn.on('close', () => {
+        if (!onlineActive) return;
+        onlineActive = false;
+        if (gameState === 'ONLINE_LOBBY' || (gameState === 'PLAYING' && gameMode === 'VERSUS') || gameState === 'VERSUS_RESULT') {
+            alert(t('alert_enemy_disconnect'));
+            quitOnline();
+        }
+    });
+
+    goToLobby();
+}
+
+function goToLobby() {
+    if (!net) {
+        gameMode = 'MAIN'; gameState = 'MENU'; onlineActive = false;
+        switchUI(); updateHUD(); return;
+    }
+    gameState = 'ONLINE_LOBBY';
+    peerPlayer.visible = false; myFinished = false; peerFinished = false;
+    const levelsDiv = document.getElementById('lobby-levels');
+    levelsDiv.innerHTML = '';
+    const hostTools = document.getElementById('lobby-host-tools');
+    const customInfo = document.getElementById('custom-map-info');
+    
+    if (net.isHost) {
+        document.getElementById('lobby-status').innerText = t('lobby_host_ready');
+        hostTools.style.display = 'block';
+        for (let i = 1; i <= 8; i++) {
+            const btn = document.createElement('button');
+            btn.innerText = i18n[currentLang].level_names[i - 1];
+            btn.onclick = () => hostStartRace(i, false, false);
+            levelsDiv.appendChild(btn);
+        }
+        const endlessBtn = document.createElement('button');
+        endlessBtn.innerText = t('btn_endless');
+        endlessBtn.style.background = '#8e44ad';
+        endlessBtn.onclick = () => hostStartRace(1, false, true);
+        levelsDiv.appendChild(endlessBtn);
+
+        if (hostCustomMapRows) {
+            const customBtn = document.createElement('button');
+            customBtn.innerText = t('btn_import_map').replace('📂 ', '🔥 ');
+            customBtn.style.background = '#e74c3c';
+            customBtn.onclick = () => hostStartRace(99, true, false);
+            levelsDiv.appendChild(customBtn);
+            customInfo.innerText = "✅ " + (currentLang === 'zh' ? "自定义地图已就绪" : "Custom map ready");
+        } else {
+            customInfo.innerText = "";
+        }
+    } else {
+        document.getElementById('lobby-status').innerText = t('lobby_guest_ready');
+        hostTools.style.display = 'none';
+    }
+    switchUI();
+}
+
+document.getElementById('lobby-import-map').addEventListener('change', function(e) {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file || !net || !net.isHost) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+        try {
+            const rows = parseLevelFile(String(reader.result));
+            hostCustomMapRows = rows;
+            goToLobby(); 
+            alert(t('alert_import_map_success'));
+        } catch (err) {
+            alert(t('alert_import_level_fail') + err.message);
+        }
+    };
+    reader.readAsText(file);
+});
+
+function hostStartRace(level, isCustom = false, isEndless = false) {
+    if (!net || !net.isHost) return;
+    
+    if (isCustom) {
+        net.send(JSON.stringify({ type: 'start', level: 99, customRows: hostCustomMapRows, isEndless: false }));
+        startCustomVersus(hostCustomMapRows);
+    } else if (isEndless) {
+        isEndlessVersus = true;
+        net.send(JSON.stringify({ type: 'start', level: level, isEndless: true }));
+        startVersus(level);
+    } else {
+        isEndlessVersus = false;
+        net.send(JSON.stringify({ type: 'start', level: level, isEndless: false }));
+        startVersus(level);
+    }
+}
+
+function startVersus(level) {
+    if (level === 99) {
+        if (hostCustomMapRows) { startCustomVersus(hostCustomMapRows); return; }
+        goToLobby(); return;
+    }
+    gameMode = 'VERSUS'; currentLevel = level;
+    myFinished = false; peerFinished = false; raceFrameCount = 0;
+    peerPlayer = { x: -100, y: -100, vx: 0, vy: 0, onGround: false, visible: false };
+    startLevel();
+}
+
+function isValidMapRows(rows) {
+    if (!Array.isArray(rows) || rows.length < 15) return false;
+    const rows15 = rows.slice(0, 15);
+    if (rows15.some(r => typeof r !== 'string' || (r.length !== 40 && r.length !== 60))) return false;
+    const w = rows15[0].length;
+    return rows15.every(r => r.length === w);
+}
+
+function startCustomVersus(rows) {
+    if (!isValidMapRows(rows)) {
+        alert(t('alert_import_level_fail') + 'Invalid map rows');
+        if (net) goToLobby();
+        else { gameMode = 'MAIN'; gameState = 'MENU'; switchUI(); }
+        return;
+    }
+    rows = rows.slice(0, 15);
+    gameMode = 'VERSUS'; currentLevel = 99; isEndlessVersus = false;
+    myFinished = false; peerFinished = false; raceFrameCount = 0;
+    peerPlayer = { x: -100, y: -100, vx: 0, vy: 0, onGround: false, visible: false };
+    parseMap(rows);
+    if (platforms.length === 0) platforms.push({ x: 0, y: 560, w: MAP_WIDTH, h: 40, color: '#228B22', topColor: '#32CD32', isFake: false });
+    applySpawn();
+    cameraX = 0; particles = []; cameraShake = 0; history = []; gameFrame = 0;
+    levelSnapshot = {
+        platforms: JSON.parse(JSON.stringify(platforms)), spikes: JSON.parse(JSON.stringify(spikes)),
+        crystals: JSON.parse(JSON.stringify(crystals)), springs: JSON.parse(JSON.stringify(springs)),
+        fakeFlags: JSON.parse(JSON.stringify(fakeFlags)), saws: JSON.parse(JSON.stringify(saws)),
+        goal: JSON.parse(JSON.stringify(goal))
+    };
+    gameState = 'PLAYING'; switchUI();
+}
+
+function handleNetMessage(msg) {
+    if (!msg || !msg.type || !net) return;
+    if (msg.type === 'start' && !net.isHost) {
+        isEndlessVersus = msg.isEndless || false;
+        if (msg.level === 99 && msg.customRows) {
+            hostCustomMapRows = msg.customRows;
+            startCustomVersus(msg.customRows);
+        } else {
+            hostCustomMapRows = null;
+            startVersus(msg.level);
+        }
+    }
+    else if (msg.type === 'state') {
+        peerPlayer.x = msg.x; peerPlayer.y = msg.y; peerPlayer.vx = msg.vx; peerPlayer.vy = msg.vy;
+        peerPlayer.onGround = msg.onGround; peerPlayer.visible = true;
+    }
+    else if (msg.type === 'finish') {
+        peerFinished = true;
+        if (!myFinished) { myFinished = true; showVersusResult(false); }
+        else { showVersusResult(net.isHost); }
+    }
+    else if (msg.type === 'restart') {
+        const rows = msg.customRows || hostCustomMapRows;
+        if (currentLevel === 99) {
+            if (rows) startCustomVersus(rows); else goToLobby();
+        } else {
+            startVersus(currentLevel);
+        }
+    }
+    else if (msg.type === 'request_restart') {
+        if (net.isHost) {
+            const payload = { type: 'restart' };
+            if (currentLevel === 99 && hostCustomMapRows) payload.customRows = hostCustomMapRows;
+            net.send(JSON.stringify(payload));
+            if (currentLevel === 99 && hostCustomMapRows) startCustomVersus(hostCustomMapRows);
+            else startVersus(currentLevel);
+        }
+    }
+    else if (msg.type === 'back_to_lobby') { goToLobby(); }
+    else if (msg.type === 'request_back_to_lobby') {
+        if (net.isHost) { net.send(JSON.stringify({ type: 'back_to_lobby' })); goToLobby(); }
+    }
+}
+
+function versusFinish(iWon) {
+    if (myFinished) return;
+    myFinished = true;
+    if (iWon && net) net.send(JSON.stringify({ type: 'finish' }));
+    showVersusResult(iWon);
+}
+
+function showVersusResult(win) {
+    gameState = 'VERSUS_RESULT';
+    const tEl = document.getElementById('versus-title');
+    tEl.innerText = win ? t('versus_win') : t('versus_lose');
+    tEl.style.color = win ? '#FFD700' : '#f44336';
+    document.getElementById('versus-detail').innerText = win ? t('versus_win_detail') : t('versus_lose_detail');
+    switchUI();
+}
+
+function rematch() {
+    if (!net) { alert(t('alert_offline')); return; }
+    if (net.isHost) {
+        const payload = { type: 'restart' };
+        if (currentLevel === 99 && hostCustomMapRows) payload.customRows = hostCustomMapRows;
+        net.send(JSON.stringify(payload));
+        if (currentLevel === 99 && hostCustomMapRows) startCustomVersus(hostCustomMapRows);
+        else startVersus(currentLevel);
+    } else {
+        net.send(JSON.stringify({ type: 'request_restart' }));
+        document.getElementById('versus-detail').innerText = t('alert_wait_host');
+    }
+}
+
+function backToLobby() {
+    if (!net) { quitOnline(); return; }
+    if (net.isHost) {
+        net.send(JSON.stringify({ type: 'back_to_lobby' }));
+        goToLobby();
+    } else {
+        net.send(JSON.stringify({ type: 'request_back_to_lobby' }));
+        document.getElementById('versus-detail').innerText = t('alert_wait_host_lobby');
+    }
+}
+
+function quitOnline() {
+    onlineActive = false;
+    hostCustomMapRows = null;
+    if (net) { net.close(); net = null; }
+    peerPlayer.visible = false; myFinished = false; peerFinished = false;
+    gameMode = 'MAIN'; gameState = 'MENU';
+    switchUI(); updateHUD();
+}
+
+let lastFrameTime = null;
+let frameAccumulator = 0;
+const FIXED_STEP = 1000 / 60;
+
+function gameLoop(now) {
+    if (lastFrameTime === null) lastFrameTime = now;
+    let delta = now - lastFrameTime;
+    lastFrameTime = now;
+    if (delta > 200) delta = 200;
+    if (delta < 0) delta = 0;
+    frameAccumulator += delta;
+    if (frameAccumulator > FIXED_STEP * 5) frameAccumulator = FIXED_STEP * 5;
+    let steps = 0;
+    while (frameAccumulator >= FIXED_STEP && steps < 5) {
+        update();
+        frameAccumulator -= FIXED_STEP;
+        steps++;
+    }
+    if (gameState === 'MENU' || gameState === 'SHOP' || gameState === 'SETTINGS' || gameState === 'LEVEL_CLEAR'
+        || gameState === 'ONLINE_SETUP' || gameState === 'ONLINE_LOBBY' || gameState === 'VERSUS_RESULT') {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    } 
+    else if (gameState === 'WORLD_MAP') { drawWorldMap(); } 
+    else if (gameState === 'PLAYING' || gameState === 'GAME_OVER') { drawGame(); }
+    else if (gameState === 'EDITOR') { drawEditor(); }
+    requestAnimationFrame(gameLoop);
+}
+
+loadGame();
+updateUIText();
+switchUI(); 
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
