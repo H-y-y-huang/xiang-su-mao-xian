@@ -4,7 +4,32 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>像素冒险</title>
-<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js'"></script>
+<!-- PeerJS 加载：CDN 优先，失败自动换备用 CDN，最后回退到本地 lib/peerjs.min.js（断网也能用同一网络联机） -->
+<script>
+(function () {
+    var sources = [
+        'https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js',
+        'https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js',
+        'lib/peerjs.min.js',
+        'peerjs.min.js'
+    ];
+    window.__peerState = { loading: true, loaded: false, source: null };
+    (function next(i) {
+        if (i >= sources.length) { window.__peerState.loading = false; return; }
+        var s = document.createElement('script');
+        s.src = sources[i];
+        s.async = false;
+        s.onload = function () {
+            var ok = (typeof Peer !== 'undefined');
+            window.__peerState.loading = false;
+            window.__peerState.loaded = ok;
+            window.__peerState.source = ok ? sources[i] : null;
+        };
+        s.onerror = function () { try { s.remove(); } catch (e) {} next(i + 1); };
+        document.head.appendChild(s);
+    })(0);
+})();
+</script>
 <style>
     body { margin: 0; overflow: hidden; background: #111; display: flex; justify-content: center; align-items: center; height: 100vh; height: 100dvh; font-family: 'Courier New', Courier, monospace; color: white; user-select: none; touch-action: none;}
     #game-container { position: relative; width: 100vw; height: 100vh; width: 100dvw; height: 100dvh; max-width: calc(100vh * 4 / 3); max-height: calc(100vw * 3 / 4); max-width: calc(100dvh * 4 / 3); max-height: calc(100dvw * 3 / 4); box-sizing: border-box; box-shadow: 0 10px 30px rgba(0,0,0,0.8); border-radius: 8px; border: 2px solid #444; overflow: hidden; background: #87CEEB; margin: auto; z-index: 10; }
@@ -2333,64 +2358,154 @@ let onlineActive = false;
 let hostCustomMapRows = null;
 let isEndlessVersus = false;
 
+// ============== NetCore 联机组件 开始 ==============
+// 统一封装传输层，对外只暴露：host() / join() / send() / close() / onData() / onDisconnect()
+// 上层 UI 只跟这几个方法打交道，将来要换传输方式（本地信令、手抄连接码）
+// 只要实现同名方法即可，界面与游戏逻辑不用改一行。
+const NetCore = (function () {
+    const PEER_PREFIX = 'pixel-race-';
+    let peer = null, conn = null, role = 'host', closed = false;
+    let onDataCb = null, onDisconnectCb = null;
+
+    function emitData(raw) {
+        if (!onDataCb) return;
+        let msg;
+        try { msg = (typeof raw === 'string') ? JSON.parse(raw) : raw; }
+        catch (e) { console.error('NetCore parse error:', e); return; }
+        onDataCb(msg);
+    }
+
+    function wireConn(c) {
+        conn = c;
+        conn.on('data', emitData);
+        conn.on('close', function () {
+            if (closed) return;
+            if (onDisconnectCb) onDisconnectCb();
+        });
+    }
+
+    const api = {
+        get isHost() { return role === 'host'; },
+        get conn() { return conn; },
+        get peer() { return peer; },
+        get connected() { return !!(conn && conn.open); },
+
+        onData(fn) { onDataCb = fn; return api; },
+        onDisconnect(fn) { onDisconnectCb = fn; return api; },
+
+        send(data) {
+            if (conn && conn.open) {
+                try { conn.send(typeof data === 'string' ? data : JSON.stringify(data)); }
+                catch (e) { console.error('NetCore send error:', e); }
+            }
+        },
+
+        close() {
+            closed = true;
+            try { if (conn) conn.close(); } catch (e) {}
+            try { if (peer) peer.destroy(); } catch (e) {}
+            conn = null; peer = null;
+        },
+
+        host(roomCode, hooks = {}) {
+            api.close();
+            closed = false; role = 'host'; conn = null; onDataCb = null; onDisconnectCb = null;
+            try {
+                peer = new Peer(PEER_PREFIX + roomCode, { debug: 1 });
+            } catch (e) {
+                if (hooks.onError) hooks.onError(e);
+                return api;
+            }
+            peer.on('open', (id) => { if (hooks.onOpen) hooks.onOpen(id); });
+            peer.on('error', (err) => { if (hooks.onError) hooks.onError(err); });
+            peer.on('connection', (c) => {
+                if (conn && conn.open) { try { c.close(); } catch (e) {} return; }
+                wireConn(c);
+                if (hooks.onConnected) hooks.onConnected();
+            });
+            return api;
+        },
+
+        join(roomCode, hooks = {}) {
+            api.close();
+            closed = false; role = 'guest'; conn = null; onDataCb = null; onDisconnectCb = null;
+            try {
+                peer = new Peer({ debug: 1 });
+            } catch (e) {
+                if (hooks.onError) hooks.onError(e);
+                return api;
+            }
+            peer.on('open', () => {
+                let c;
+                try { c = peer.connect(PEER_PREFIX + roomCode, { reliable: true }); }
+                catch (e) { if (hooks.onError) hooks.onError(e); return; }
+                wireConn(c);
+                c.on('open', () => { if (hooks.onConnected) hooks.onConnected(); });
+                c.on('error', (err) => { if (hooks.onError) hooks.onError(err); });
+            });
+            peer.on('error', (err) => { if (hooks.onError) hooks.onError(err); });
+            return api;
+        }
+    };
+    return api;
+})();
+// ============== NetCore 联机组件 结束 ==============
+
+// 等待 PeerJS 就绪（CDN 慢时不会一上来就报错，最多等 6 秒）
+function withPeer(cb) {
+    if (typeof Peer !== 'undefined') { cb(); return; }
+    let waited = 0;
+    const timer = setInterval(() => {
+        waited += 100;
+        if (typeof Peer !== 'undefined') { clearInterval(timer); cb(); }
+        else if (waited >= 6000) { clearInterval(timer); alert(t('alert_peer_unavailable')); }
+    }, 100);
+}
+
 function openOnlineMenu() {
     gameState = 'ONLINE_MODE'; switchUI();
 }
 
 function openOnlineSetup() {
-    if (typeof Peer === 'undefined') { alert(t('alert_peer_unavailable')); return; }
     gameState = 'ONLINE_SETUP'; switchUI();
     let roomCode = Math.floor(1000 + Math.random() * 9000).toString();
     document.getElementById('host-room-code').innerText = roomCode;
     document.getElementById('host-waiting-text').innerText = t('host_wait');
     document.getElementById('join-room-input').value = '';
-
     if (net) net.close();
-    net = {
-        peer: null, conn: null, isHost: true,
-        send: function(data) { if (this.conn && this.conn.open) this.conn.send(data); },
-        close: function() { if (this.conn) this.conn.close(); if (this.peer) this.peer.destroy(); }
-    };
+    net = null;
+    onlineActive = false;
 
-    try {
-        net.peer = new Peer('pixel-race-' + roomCode, { debug: 1 });
-    } catch(e) {
-        console.error(e); alert(t('alert_network_err')); net = null; return;
-    }
-    net.peer.on('open', (id) => { });
-    net.peer.on('error', (err) => {
-        console.error(err);
-        if (err.type === 'unavailable-id') document.getElementById('host-waiting-text').innerText = t('wait_room_conflict');
-        else document.getElementById('host-waiting-text').innerText = t('wait_network_err');
-    });
-    net.peer.on('connection', (conn) => {
-        if (net.conn && net.conn.open) { try { conn.close(); } catch(e) {} return; }
-        net.conn = conn; setupConnection();
+    withPeer(() => {
+        net = NetCore.host(roomCode, {
+            onError: (err) => {
+                console.error(err);
+                const tip = document.getElementById('host-waiting-text');
+                if (err && err.type === 'unavailable-id') tip.innerText = t('wait_room_conflict');
+                else tip.innerText = t('wait_network_err');
+            },
+            onConnected: () => { setupConnection(); }
+        });
     });
 }
 
 function joinGame() {
-    if (typeof Peer === 'undefined') { alert(t('alert_peer_unavailable')); return; }
     let roomCode = document.getElementById('join-room-input').value.trim();
     if (!/^\d{4}$/.test(roomCode)) { alert(t('alert_join_room_err')); return; }
     if (net) net.close();
-    net = {
-        peer: null, conn: null, isHost: false,
-        send: function(data) { if (this.conn && this.conn.open) this.conn.send(data); },
-        close: function() { if (this.conn) this.conn.close(); if (this.peer) this.peer.destroy(); }
-    };
+    net = null;
+    onlineActive = false;
 
-    try {
-        net.peer = new Peer({ debug: 1 });
-    } catch(e) {
-        console.error(e); alert(t('alert_network_err')); net = null; return;
-    }
-    net.peer.on('open', () => {
-        net.conn = net.peer.connect('pixel-race-' + roomCode, { reliable: true });
-        net.conn.on('open', () => { setupConnection(); });
-        net.conn.on('error', (err) => { alert(t('alert_conn_fail')); });
+    withPeer(() => {
+        net = NetCore.join(roomCode, {
+            onConnected: () => { setupConnection(); },
+            onError: (err) => {
+                console.error(err);
+                if (err && (err.type === 'peer-unavailable' || err.type === 'network')) alert(t('alert_conn_fail'));
+                else alert(t('alert_network_err'));
+            }
+        });
     });
-    net.peer.on('error', (err) => { console.error(err); alert(t('alert_network_err')); });
 }
 
 function setupConnection() {
@@ -2398,13 +2513,8 @@ function setupConnection() {
     onlineActive = true;
     gameMode = 'VERSUS';
 
-    net.conn.on('data', (data) => {
-        try {
-            let msg = typeof data === 'string' ? JSON.parse(data) : data;
-            handleNetMessage(msg);
-        } catch (e) { console.error("Parse error:", e); }
-    });
-    net.conn.on('close', () => {
+    net.onData((msg) => { handleNetMessage(msg); });
+    net.onDisconnect(() => {
         if (!onlineActive) return;
         onlineActive = false;
         if (gameState === 'ONLINE_LOBBY' || (gameState === 'PLAYING' && gameMode === 'VERSUS') || gameState === 'VERSUS_RESULT') {
