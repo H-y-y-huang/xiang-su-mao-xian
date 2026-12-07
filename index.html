@@ -116,6 +116,16 @@
         .shop-item { padding: 5px 10px; max-width: 90%; }
         #btn-back-main { padding: 6px 10px; font-size: 12px; top: 5px; right: 5px; }
     }
+    /* ---- 游戏说明面板 ---- */
+    #help-body { width: 90%; max-width: 760px; max-height: 62vh; overflow-y: auto; background: #262626;
+        border: 1px solid #555; border-radius: 10px; padding: 14px 20px; text-align: left; color: #ddd;
+        font-size: 15px; line-height: 1.75; flex-shrink: 0; }
+    #help-body h3 { color: #FFD700; font-size: 17px; margin: 14px 0 6px; }
+    #help-body h3:first-child { margin-top: 2px; }
+    #help-body ul { margin: 0 0 4px 18px; padding: 0; }
+    #help-body li { margin: 3px 0; }
+    #help-body b { color: #7ef0c0; }
+    #help-body .warn { color: #ff9966; }
 </style>
 </head>
 <body>
@@ -165,7 +175,7 @@
         <button id="t-btn-shop" onclick="openShop()">进入商城</button>
         <button id="t-btn-editor" onclick="openEditor()" style="background:#9b59b6;">创造卡 (编辑器)</button>
         <button id="t-btn-import" onclick="triggerImportFile()" style="background:#e67e22;">🔗 导入神秘关卡文件</button>
-        <button id="t-btn-online" onclick="openOnlineMenu()" style="background:#16a085;">🌐 局域网竞速</button>
+        <button id="t-btn-online" onclick="openOnlineMenu()" style="background:#16a085;">🌐 联机对战</button>
         <button id="t-btn-settings" onclick="openSettings()" style="background:#34495e; margin-top: 15px;">⚙️ 设置</button>
     </div>
 
@@ -175,8 +185,15 @@
         <button id="t-btn-import-progress" onclick="triggerImportProgress()" style="background:#8e44ad;">📥 导入游戏进度</button>
         <button id="t-btn-fullscreen" onclick="toggleFullscreen()" style="background:#27ae60;">🖥️ 切换全屏</button>
         <button id="t-btn-lang" onclick="toggleLanguage()" style="background:#d35400;">🌐 语言: 中文</button>
+        <button id="t-btn-help" onclick="openHelp()" style="background:#8e44ad;">📖 游戏说明（新手必看）</button>
         <button id="t-btn-clear" onclick="clearSave()" style="background:#e74c3c;">🗑️ 清空存档</button>
         <button id="t-btn-back-settings" onclick="backToMenu()" style="margin-top: 20px;">返回主菜单 [Esc]</button>
+    </div>
+
+    <div class="ui-layer" id="help-screen">
+        <h1 id="t-help-title">📖 游戏说明</h1>
+        <div id="help-body"></div>
+        <button onclick="openSettings()" style="background:#34495e; margin-top:15px;" id="t-btn-help-back">返回设置 [Esc]</button>
     </div>
 
     <input type="file" id="import-progress-input" accept=".json" style="display:none;">
@@ -230,13 +247,13 @@
         <h1 id="t-online-mode-title">🌐 联机模式</h1>
         <h2 id="t-online-mode-subtitle">选择对战方式</h2>
         <button onclick="startLocalVersus()" style="background:#9b59b6; width: 260px;" id="t-btn-local-versus">📱 单设备联机 (同屏双人)</button>
-        <button onclick="openOnlineSetup()" style="background:#16a085; width: 260px;" id="t-btn-multi-versus">🌐 多设备联机 (局域网竞速)</button>
+        <button onclick="openOnlineSetup()" style="background:#16a085; width: 260px;" id="t-btn-multi-versus">🌐 多设备联机 (互联网)</button>
         <button onclick="backToMenu()" style="background:#34495e; margin-top:15px; width: 200px;" id="t-btn-online-mode-back">返回主菜单 [Esc]</button>
     </div>
 
     <div class="ui-layer" id="online-screen">
-        <h1 id="t-online-title">🌐 局域网竞速</h1>
-        <h2 id="t-online-subtitle">无需配置，输入同一房间号即可开跑</h2>
+        <h1 id="t-online-title">🌐 多设备联机 (互联网)</h1>
+        <h2 id="t-online-subtitle">双方都能上网，输入同一房间号即可开跑</h2>
         
         <div class="online-box">
             <h3 style="color:#16a085; margin-top:0;" id="t-host-title">创建房间 (房主)</h3>
@@ -292,7 +309,7 @@
     </div>
 
     <div id="mobile-controls">
-        <div style="display: flex;">
+        <div style="display: flex; gap: 18px; align-items: center;">
             <div class="ctrl-btn" id="ctrl-left">◀</div>
             <div class="ctrl-btn" id="ctrl-right">▶</div>
         </div>
@@ -346,6 +363,9 @@ const i18n = {
         btn_import_progress: "📥 导入游戏进度",
         btn_fullscreen: "🖥️ 切换全屏",
         btn_lang: "🌐 语言: 中文",
+        btn_help: "📖 游戏说明（新手必看）",
+        help_title: "📖 游戏说明",
+        btn_help_back: "返回设置 [Esc]",
         btn_clear: "🗑️ 清空存档",
         btn_back_settings: "返回主菜单 [Esc]",
         shop_title: "商城",
@@ -357,8 +377,8 @@ const i18n = {
         btn_back_shop: "返回主菜单 [Esc]",
         btn_restart: "🔄 重新开始本关 (R键)",
         btn_quit_level: "🚪 放弃并退出",
-        online_title: "🌐 多设备联机 (局域网竞速)",
-        online_subtitle: "无需配置，输入同一房间号即可开跑",
+        online_title: "🌐 多设备联机 (互联网)",
+        online_subtitle: "双方都能上网，输入同一房间号即可开跑",
         host_title: "创建房间 (房主)",
         host_desc: "生成房间号后，发给朋友",
         host_wait: "等待朋友加入中...",
@@ -468,7 +488,7 @@ const i18n = {
         online_mode_title: "🌐 联机模式",
         online_mode_subtitle: "选择对战方式",
         btn_local_versus: "📱 单设备联机 (同屏双人)",
-        btn_multi_versus: "🌐 多设备联机 (局域网竞速)",
+        btn_multi_versus: "🌐 多设备联机 (互联网)",
         btn_online_mode_back: "返回主菜单 [Esc]",
         hud_local_versus: "本地双人",
         lv_1p_win: "🏆 1P 获胜！",
@@ -495,6 +515,9 @@ const i18n = {
         btn_import_progress: "📥 Import Progress",
         btn_fullscreen: "🖥️ Toggle Fullscreen",
         btn_lang: "🌐 Language: English",
+        btn_help: "📖 Game Guide (For Beginners)",
+        help_title: "📖 Game Guide",
+        btn_help_back: "Back to Settings [Esc]",
         btn_clear: "🗑️ Clear Save",
         btn_back_settings: "Back to Menu [Esc]",
         shop_title: "Shop",
@@ -506,8 +529,8 @@ const i18n = {
         btn_back_shop: "Back to Menu [Esc]",
         btn_restart: "🔄 Restart Level (R)",
         btn_quit_level: "🚪 Give Up & Quit",
-        online_title: "🌐 Multi-device (LAN Race)",
-        online_subtitle: "No config needed, enter the same room code to start",
+        online_title: "🌐 Multi-device (Internet)",
+        online_subtitle: "Both sides online, enter the same room code to start",
         host_title: "Create Room (Host)",
         host_desc: "Generate a code and send it to your friend",
         host_wait: "Waiting for friend to join...",
@@ -617,7 +640,7 @@ const i18n = {
         online_mode_title: "🌐 Online Mode",
         online_mode_subtitle: "Choose a battle mode",
         btn_local_versus: "📱 Local Co-op (2P Same Screen)",
-        btn_multi_versus: "🌐 Multi-device (LAN Race)",
+        btn_multi_versus: "🌐 Multi-device (Internet)",
         btn_online_mode_back: "Back to Menu [Esc]",
         hud_local_versus: "Local Co-op",
         lv_1p_win: "🏆 1P Wins!",
@@ -655,6 +678,9 @@ function updateUIText() {
     document.getElementById('t-btn-import-progress').innerText = t('btn_import_progress');
     document.getElementById('t-btn-fullscreen').innerText = t('btn_fullscreen');
     document.getElementById('t-btn-lang').innerText = t('btn_lang');
+    document.getElementById('t-btn-help').innerText = t('btn_help');
+    document.getElementById('t-help-title').innerText = t('help_title');
+    document.getElementById('t-btn-help-back').innerText = t('btn_help_back');
     document.getElementById('t-btn-clear').innerText = t('btn_clear');
     document.getElementById('t-btn-back-settings').innerText = t('btn_back_settings');
     document.getElementById('t-shop-title').innerText = t('shop_title');
@@ -791,6 +817,92 @@ function clearSave() {
 
 function openSettings() { gameState = 'SETTINGS'; switchUI(); }
 
+function openHelp() {
+    const body = document.getElementById('help-body');
+    body.innerHTML = helpHTML();
+    gameState = 'HELP'; switchUI();
+    body.scrollTop = 0;
+}
+
+function helpHTML() {
+    if (currentLang === 'en') {
+        return `
+        <h3>1. Controls</h3>
+        <ul>
+            <li>PC: <b>W</b> jump, <b>D</b> forward, <b>A</b> backward. Phone: hold the on-screen buttons.</li>
+            <li><b>E</b> continue / confirm, <b>R</b> restart level, <b>Esc</b> back or quit.</li>
+        </ul>
+        <h3>2. Cards</h3>
+        <ul>
+            <li><b>Rewind card</b>: jump back to where you were 3 seconds ago (also revives you on death).</li>
+            <li><b>Skip level</b>: skip the level, but no coins.</li>
+            <li><b>Invincible card</b>: 10 seconds without damage (void still kills).</li>
+        </ul>
+        <h3>3. Save data</h3>
+        <ul>
+            <li>Export / import your progress in Settings; the file is named like <b>20261113-存档.json</b>.</li>
+            <li>You can also clear the save in Settings. If a fresh install already has progress, clear it there first.</li>
+        </ul>
+        <h3>4. Creative mode</h3>
+        <ul>
+            <li>Enter from the main menu, build a level, test it, then export it (e.g. <b>20261113-地图.json</b>).</li>
+            <li>Fake floors are only one tile: to drop a player straight into the void, fill a whole column.</li>
+        </ul>
+        <h3>5. Importing levels</h3>
+        <ul>
+            <li>Main menu → <b>Import Mystery Level</b>, then pick the "-地图.json" file a friend sent you.</li>
+        </ul>
+        <h3>6. Multiplayer</h3>
+        <ul>
+            <li><b>Same-device co-op</b>: 1P uses A/D/W, 2P uses Arrow keys.</li>
+            <li><b>Multi-device (internet)</b>: both sides online, just share the room code.</li>
+        </ul>
+        <h3>7. Tips</h3>
+        <ul>
+            <li>Chrome / Edge recommended. Landscape is best; phone screens are small, a PC is nicer.</li>
+            <li>To remove the game completely, just delete its folder.</li>
+            <li class="warn">Known bugs are being fixed; thanks for your patience. Have fun!</li>
+        </ul>`;
+    }
+    return `
+        <h3>1. 基本操作</h3>
+        <ul>
+            <li>电脑：<b>W</b> 跳、<b>D</b> 前进、<b>A</b> 后退；手机：按住屏幕上的按钮。</li>
+            <li><b>E</b> 继续 / 确认，<b>R</b> 重开本关，<b>Esc</b> 返回或退出。</li>
+        </ul>
+        <h3>2. 卡片说明</h3>
+        <ul>
+            <li><b>回溯卡</b>：回到 3 秒前的位置（死亡时也能用它复活）。</li>
+            <li><b>跳关卡</b>：跳过本关，但拿不到金币。</li>
+            <li><b>金身卡</b>：10 秒内免疫伤害，掉进虚空除外。</li>
+        </ul>
+        <h3>3. 存档</h3>
+        <ul>
+            <li>在设置里可以导出 / 导入进度，文件名形如 <b>20261113-存档.json</b>。</li>
+            <li>清空存档也在设置里。第一次玩却发现有进度，去「设置 → 清空存档」。</li>
+        </ul>
+        <h3>4. 创造模式</h3>
+        <ul>
+            <li>主菜单进入，编辑关卡、试玩，再导出（文件名形如 <b>20261113-地图.json</b>）。</li>
+            <li>假地板只有一格；想让玩家直接掉进虚空，需要铺满一整列。</li>
+        </ul>
+        <h3>5. 导入关卡</h3>
+        <ul>
+            <li>主菜单 → <b>导入神秘关卡</b>，选择朋友发来的「-地图.json」就能玩。</li>
+        </ul>
+        <h3>6. 联机</h3>
+        <ul>
+            <li><b>单设备联机</b>：一台设备同屏双人，1P 用 A / D / W，2P 用 ← / → / ↑。</li>
+            <li><b>多设备联机（互联网）</b>：双方都能上网时使用，直接输房间号即可。</li>
+        </ul>
+        <h3>7. 小提示</h3>
+        <ul>
+            <li>建议用 Chrome / Edge，横屏体验最佳。手机屏幕较小，能用电脑就用电脑。</li>
+            <li>不想玩了，直接删掉游戏文件夹即可，不会留下别的东西。</li>
+            <li class="warn">如有 BUG 敬请原谅，祝游玩愉快 🎮</li>
+        </ul>`;
+}
+
 function exportProgress() {
     const data = safeStorageGet('pixelAdventureSave')
         || JSON.stringify({ gold, unlockedLevel, skipCards, rewindCards, invincibleCards });
@@ -918,6 +1030,7 @@ function handleEscKey() {
     }
     if (gameState === 'ONLINE_MODE') { backToMenu(); return; }
     if (gameState === 'ONLINE_SETUP') { quitOnline(); return; }
+    if (gameState === 'HELP') { openSettings(); return; }
     if (gameState === 'PLAYING' || gameState === 'GAME_OVER') quitLevel(); 
     else if (gameState === 'SHOP') backToMenu(); 
     else if (gameState === 'SETTINGS') backToMenu();
@@ -935,6 +1048,7 @@ function switchUI() {
     if (gameState === 'MENU') document.getElementById('menu-screen').classList.add('active');
     if (gameState === 'SHOP') document.getElementById('shop-screen').classList.add('active');
     if (gameState === 'SETTINGS') document.getElementById('settings-screen').classList.add('active');
+    if (gameState === 'HELP') document.getElementById('help-screen').classList.add('active');
     if (gameState === 'ONLINE_MODE') document.getElementById('online-mode-screen').classList.add('active');
     if (gameState === 'ONLINE_SETUP') document.getElementById('online-screen').classList.add('active');
     if (gameState === 'ONLINE_LOBBY') document.getElementById('online-lobby-screen').classList.add('active');
@@ -2413,7 +2527,7 @@ const NetCore = (function () {
 
         close() {
             closed = true;
-            try { if (conn) conn.close(); } catch (e) {}
+            try { if (conn && conn.close) conn.close(); } catch (e) {}
             try { if (peer) peer.destroy(); } catch (e) {}
             conn = null; peer = null;
         },
@@ -2478,7 +2592,7 @@ function openOnlineMenu() {
 }
 
 function openOnlineSetup() {
-    gameState = 'ONLINE_SETUP'; switchUI();
+    gameState = 'ONLINE_SETUP'; switchUI(); updateUIText();
     let roomCode = Math.floor(1000 + Math.random() * 9000).toString();
     document.getElementById('host-room-code').innerText = roomCode;
     document.getElementById('host-waiting-text').innerText = t('host_wait');
@@ -2487,7 +2601,7 @@ function openOnlineSetup() {
     net = null;
     onlineActive = false;
 
-    withPeer(() => {
+    const startPeerHost = () => {
         net = NetCore.host(roomCode, {
             onError: (err) => {
                 console.error(err);
@@ -2497,7 +2611,8 @@ function openOnlineSetup() {
             },
             onConnected: () => { setupConnection(); }
         });
-    });
+    };
+    withPeer(startPeerHost);
 }
 
 function joinGame() {
